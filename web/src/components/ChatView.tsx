@@ -26,6 +26,7 @@ interface Props {
   typingByConnId: Record<string, string>;
   agentTasks: Record<string, AgentTaskUiState>;
   artifactContent: string | null;
+  previousArtifactContent: string | null;
   artifactUpdatedAt: number | null;
   artifactSeq: number | null;
   onSendMessage: (content: string) => void;
@@ -53,6 +54,7 @@ export function ChatView({
   typingByConnId,
   agentTasks,
   artifactContent,
+  previousArtifactContent,
   artifactUpdatedAt,
   artifactSeq,
   onSendMessage,
@@ -136,6 +138,7 @@ export function ChatView({
         {showArtifact && (
           <ArtifactPanel
             content={artifactContent}
+            previousContent={previousArtifactContent}
             updatedAt={artifactUpdatedAt}
             width={artifactWidth}
             onClose={() => setShowArtifact(false)}

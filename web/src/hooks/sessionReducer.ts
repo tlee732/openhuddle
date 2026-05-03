@@ -30,6 +30,11 @@ export interface SessionState {
   // this field. The full content (not patches) is intentional — keeps the
   // reducer state idempotent under replay.
   artifactContent: string | null;
+  // The version of artifactContent BEFORE the most recent update. Used by
+  // the diff view to render "what changed in the last edit." Null until the
+  // second artifact_updated arrives — until then there's no prior version
+  // to compare against, and the diff toggle is disabled.
+  previousArtifactContent: string | null;
   // Timestamp + seq of the most recent artifact_updated. Used by the artifact
   // panel for "Updated 3:42pm" subtitle and by RightRail for the unread badge.
   // Both null until the first event fires. Tracked alongside `artifactContent`
@@ -61,6 +66,7 @@ export const initialSessionState: SessionState = {
   typingByConnId: {},
   agentTasks: {},
   artifactContent: null,
+  previousArtifactContent: null,
   artifactUpdatedAt: null,
   artifactSeq: null,
 };
@@ -219,6 +225,10 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         ...state,
         events: [...state.events, e],
         lastSeq: e.seq,
+        // Capture the OLD content as previous before replacing — gives the
+        // diff view exactly one step of history. This naturally collapses
+        // to "previous = null on first edit, diff disabled."
+        previousArtifactContent: state.artifactContent,
         artifactContent: e.content,
         artifactUpdatedAt: e.ts,
         artifactSeq: e.seq,

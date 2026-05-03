@@ -12,12 +12,20 @@ import { ArtifactPanel } from "../web/src/components/ArtifactPanel.tsx";
 
 void React;
 
-function render(props: { content: string | null; updatedAt: number | null }): string {
+function render(props: {
+  content: string | null;
+  updatedAt: number | null;
+  previousContent?: string | null;
+}): string {
   // M3.5d: ArtifactPanel now owns close + width handlers. Tests don't exercise
   // the drag/close paths (those need real DOM events), so stub them.
+  // M3.5e: previousContent default is null so existing tests stay focused on
+  // the rendered (no-diff) path.
   return renderToStaticMarkup(
     <ArtifactPanel
-      {...props}
+      content={props.content}
+      previousContent={props.previousContent ?? null}
+      updatedAt={props.updatedAt}
       width={380}
       onClose={() => undefined}
       onWidthChange={() => undefined}
@@ -58,6 +66,7 @@ test("ArtifactPanel: applies the requested width on the panel frame", () => {
   const html = renderToStaticMarkup(
     <ArtifactPanel
       content="x"
+      previousContent={null}
       updatedAt={null}
       width={512}
       onClose={() => undefined}
@@ -72,6 +81,58 @@ test("ArtifactPanel: renders the resize handle and a close button", () => {
   const html = render({ content: "x", updatedAt: null });
   assert.ok(html.includes("resize-handle"), "resize handle must be present");
   assert.ok(/aria-label="Close artifact"/.test(html), "close button must be labeled");
+});
+
+// === diff toggle (M3.5e) ===
+
+test("ArtifactPanel: diff toggle is disabled when there is no previous content", () => {
+  const html = render({ content: "first draft", previousContent: null, updatedAt: null });
+  // Toggle still rendered (visible), but disabled.
+  assert.ok(/<button[^>]*class="view-toggle[^"]*"[^>]*disabled/.test(html));
+  // Default label is "Diff" (we're in rendered mode).
+  assert.ok(/>Diff</.test(html));
+});
+
+test("ArtifactPanel: diff toggle is enabled when previousContent is present", () => {
+  const html = render({
+    content: "hello world",
+    previousContent: "hello",
+    updatedAt: null,
+  });
+  // Enabled toggle (no `disabled` attribute on the view-toggle button).
+  assert.ok(/<button[^>]*class="view-toggle[^"]*"(?![^>]*disabled)/.test(html));
+});
+
+test("ArtifactPanel: diff toggle shows +N −M counts when there's a meaningful change", () => {
+  const html = render({
+    content: "hello world",
+    previousContent: "hello",
+    updatedAt: null,
+  });
+  // One word added, zero removed.
+  assert.ok(/<span class="diff-counts">\+1 −0<\/span>/.test(html));
+});
+
+test("ArtifactPanel: diff toggle hides counts when previous === current (no changes)", () => {
+  const html = render({
+    content: "same",
+    previousContent: "same",
+    updatedAt: null,
+  });
+  // Toggle still enabled (previousContent != null), but no count badge since
+  // there's nothing to count.
+  assert.ok(!/diff-counts/.test(html), "no counts when nothing changed");
+});
+
+test("ArtifactPanel: in rendered mode (default), no diff markers appear in the body", () => {
+  const html = render({
+    content: "hello world",
+    previousContent: "hello",
+    updatedAt: null,
+  });
+  // Rendered mode: clean output, no <ins>/<del>.
+  assert.ok(!/<ins class="diff-add"/.test(html));
+  assert.ok(!/<del class="diff-del"/.test(html));
 });
 
 test("ArtifactPanel: server-render of the body has the artifact-body and markdown classes", () => {

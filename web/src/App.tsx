@@ -46,6 +46,7 @@ export function App(): JSX.Element {
       typingByConnId={state.typingByConnId}
       agentTasks={state.agentTasks}
       artifactContent={state.artifactContent}
+      previousArtifactContent={state.previousArtifactContent}
       artifactUpdatedAt={state.artifactUpdatedAt}
       artifactSeq={state.artifactSeq}
       onSendMessage={sendMessage}

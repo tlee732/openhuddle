@@ -368,6 +368,33 @@ test("session-reducer (M3 D): artifact_updated populates artifactContent and is 
   assert.equal(replay.artifactContent, state.artifactContent);
 });
 
+test("session-reducer (M3.5e): artifact_updated captures previous content before replacing (for diff)", () => {
+  // First update: previous starts null because there was no prior content.
+  let state: SessionState = initialSessionState;
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "artifact_updated", seq: 0, ts: 0, content: "first" },
+  });
+  assert.equal(state.artifactContent, "first");
+  assert.equal(state.previousArtifactContent, null, "no previous on the very first update");
+
+  // Second update: previous = first, current = second.
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "artifact_updated", seq: 1, ts: 0, content: "second" },
+  });
+  assert.equal(state.artifactContent, "second");
+  assert.equal(state.previousArtifactContent, "first");
+
+  // Third: previous shifts to second.
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "artifact_updated", seq: 2, ts: 0, content: "third" },
+  });
+  assert.equal(state.artifactContent, "third");
+  assert.equal(state.previousArtifactContent, "second");
+});
+
 test("session-reducer (M3 D): events list still grows on artifact_updated, in order, with the right contents (replay correctness)", () => {
   let state: SessionState = initialSessionState;
   const e0 = { type: "artifact_updated" as const, seq: 0, ts: 100, content: "x" };
