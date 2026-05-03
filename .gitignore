@@ -7,3 +7,8 @@ dist/
 sessions/
 .vscode/
 .idea/
+# Default artifact filename pattern from `openhuddle start` (cli/start.ts).
+# Ignored at the repo root so dev sessions don't accidentally stage their
+# output. If you intentionally want to commit a sample artifact, use a
+# different name via --artifact.
+openhuddle-*.md
