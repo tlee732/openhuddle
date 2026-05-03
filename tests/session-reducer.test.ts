@@ -1,0 +1,161 @@
+// Pure unit tests for the client session reducer. Lives in tests/ so it runs
+// alongside the server tests via `npm test` (node --test). No DOM / React dep.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  initialSessionState,
+  sessionReducer,
+  type SessionState,
+} from "../web/src/hooks/sessionReducer.ts";
+
+function joined(state: SessionState, current_participants: { connection_id: string; nickname: string }[], myId = "me"): SessionState {
+  return sessionReducer(state, {
+    type: "event",
+    event: { type: "joined", connection_id: myId, current_participants },
+  });
+}
+
+function participantJoined(state: SessionState, connection_id: string, nickname: string, seq = 0, ts = 0): SessionState {
+  return sessionReducer(state, {
+    type: "event",
+    event: { type: "participant_joined", connection_id, nickname, seq, ts },
+  });
+}
+
+function participantLeft(state: SessionState, connection_id: string, nickname: string, seq = 0, ts = 0): SessionState {
+  return sessionReducer(state, {
+    type: "event",
+    event: { type: "participant_left", connection_id, nickname, seq, ts },
+  });
+}
+
+function typing(state: SessionState, connection_id: string, nickname: string, started: boolean): SessionState {
+  return sessionReducer(state, {
+    type: "event",
+    event: { type: "typing", connection_id, nickname, started, ts: 0 },
+  });
+}
+
+test("session-reducer regression: participant_joined dedupes when already in snapshot (the double-count bug)", () => {
+  // Reproduces the bug user reported: snapshot seeds the joiner + everyone online,
+  // then the server replays participant_joined for the same users → double count.
+  let state = initialSessionState;
+  // Server's `joined` event includes the joiner themselves + Tim - product (already online).
+  state = joined(state, [
+    { connection_id: "c1", nickname: "Tim - product" },
+    { connection_id: "c2", nickname: "Tim - eng" },
+  ], "c2");
+  // Replay: Tim - product's participant_joined event from history.
+  state = participantJoined(state, "c1", "Tim - product", 1, 1);
+  // Then the joiner's own participant_joined arrives via broadcast.
+  state = participantJoined(state, "c2", "Tim - eng", 2, 2);
+
+  assert.equal(state.participants.length, 2, "participants should not double-count after snapshot + replay overlap");
+  assert.deepStrictEqual(
+    state.participants.map((p) => p.connection_id).sort(),
+    ["c1", "c2"],
+  );
+});
+
+test("session-reducer: participant_joined adds new participant", () => {
+  let state = initialSessionState;
+  state = participantJoined(state, "c1", "Alice", 0, 0);
+  assert.equal(state.participants.length, 1);
+  assert.equal(state.participants[0].nickname, "Alice");
+  assert.equal(state.lastSeq, 0);
+});
+
+test("session-reducer: participant_left removes participant + clears their typing entry", () => {
+  let state = initialSessionState;
+  state = participantJoined(state, "c1", "Alice", 0, 0);
+  state = participantJoined(state, "c2", "Bob", 1, 0);
+  state = typing(state, "c1", "Alice", true);
+  state = { ...state, myConnectionId: "c2" }; // typing exclusion expects myConnectionId
+  state = typing(state, "c1", "Alice", true);
+  assert.equal(state.participants.length, 2);
+  assert.ok("c1" in state.typingByConnId);
+
+  state = participantLeft(state, "c1", "Alice", 2, 0);
+  assert.equal(state.participants.length, 1);
+  assert.equal(state.participants[0].connection_id, "c2");
+  assert.ok(!("c1" in state.typingByConnId), "typing entry must be cleared on leave");
+});
+
+test("session-reducer: participant_left for unknown connection is a no-op (idempotent)", () => {
+  let state = initialSessionState;
+  state = participantJoined(state, "c1", "Alice", 0, 0);
+  const before = state.participants;
+  state = participantLeft(state, "c2", "Bob", 1, 0); // Bob never joined
+  assert.deepStrictEqual(state.participants, before, "filtering an absent connection should be a no-op");
+});
+
+test("session-reducer: typing event for self is ignored", () => {
+  let state = { ...initialSessionState, myConnectionId: "me" };
+  state = typing(state, "me", "Alice", true);
+  assert.deepStrictEqual(state.typingByConnId, {}, "self-typing should not appear in the indicator");
+});
+
+test("session-reducer: typing started/stopped toggles the entry", () => {
+  let state = { ...initialSessionState, myConnectionId: "other" };
+  state = typing(state, "c1", "Alice", true);
+  assert.equal(state.typingByConnId["c1"], "Alice");
+  state = typing(state, "c1", "Alice", false);
+  assert.ok(!("c1" in state.typingByConnId));
+});
+
+test("session-reducer: error before join routes to joinError", () => {
+  let state = initialSessionState;
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "error", reason: "nickname_taken" },
+  });
+  assert.equal(state.joinError, "nickname_taken");
+  assert.equal(state.composerError, null);
+});
+
+test("session-reducer: error after join routes composer-class reasons to composerError", () => {
+  let state = { ...initialSessionState, joined: true };
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "error", reason: "empty_message" },
+  });
+  assert.equal(state.composerError, "empty_message");
+  assert.equal(state.joinError, null);
+});
+
+test("session-reducer: error after join with non-composer reason is dropped (avoid corrupting state)", () => {
+  let state = { ...initialSessionState, joined: true };
+  const before = state;
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "error", reason: "internal_error" },
+  });
+  assert.deepStrictEqual(state, before);
+});
+
+test("session-reducer: replay_complete sets the flag without otherwise mutating state", () => {
+  let state = initialSessionState;
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "replay_complete", head_seq: 5 },
+  });
+  assert.equal(state.replayComplete, true);
+});
+
+test("session-reducer: human_message events accumulate in events[] with seq tracking", () => {
+  let state = initialSessionState;
+  state = sessionReducer(state, {
+    type: "event",
+    event: {
+      type: "human_message",
+      seq: 3,
+      ts: 100,
+      connection_id: "c1",
+      nickname: "Alice",
+      content: "hi",
+    },
+  });
+  assert.equal(state.events.length, 1);
+  assert.equal(state.lastSeq, 3);
+});
