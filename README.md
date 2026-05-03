@@ -22,10 +22,24 @@ The host runs the command, gets a shareable URL. Joiners open the URL in any bro
 git clone <this-repo>
 cd openhuddle
 npm install
-npm run dev -- start
+cd web && npm install && cd ..
+npm run build:web         # build the React client into web/dist/
+npm run dev -- start      # boots the host
 ```
 
-Then open `http://localhost:8473/` in a browser.
+Then open the local URL printed by `start` (it includes the session token) in a browser.
+
+For HMR-enabled client dev, run two terminals:
+
+```bash
+# Terminal A — Node host
+npm run dev -- start
+
+# Terminal B — Vite dev server with /ws + /health proxied
+npm run dev:web
+
+# then open http://localhost:5173/?token=… (token from Terminal A's banner)
+```
 
 ## How it works
 
@@ -40,7 +54,8 @@ Then open `http://localhost:8473/` in a browser.
 Active development. Milestone progress:
 
 - [x] **M0** — Project skeleton, hello server
-- [ ] **M1** — Multi-user chat (no Claude yet)
+- [x] **M1a** — Server-side WebSocket gateway, event log, session state
+- [ ] **M1b** — React + Vite client (this milestone)
 - [ ] **M2** — `@claude` integration via the Claude Agent SDK
 - [ ] **M3** — Tools (Read/Glob/Grep + artifact Edit/Write) gated by PreToolUse hooks
 - [ ] **M4** — Auto-tunnel via `cloudflared`

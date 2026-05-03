@@ -1,0 +1,160 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: #f8f8f8;
+  color: #222;
+  height: 100vh;
+}
+#root { height: 100vh; }
+
+.join-dialog {
+  max-width: 380px;
+  margin: 6rem auto;
+  padding: 2rem;
+  background: white;
+  border-radius: 10px;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.08);
+}
+.join-dialog h2 { margin: 0 0 1rem; font-size: 1.1rem; }
+.join-dialog form { display: flex; flex-direction: column; gap: 0.6rem; }
+.join-dialog label { font-size: 0.85rem; color: #555; }
+.join-dialog input {
+  padding: 0.55rem 0.8rem;
+  font-size: 1rem;
+  border: 1px solid #d0d0d0;
+  border-radius: 6px;
+  font-family: inherit;
+}
+.join-dialog input:focus { outline: 2px solid #2b5fff33; border-color: #2b5fff; }
+.join-dialog button, .composer button {
+  padding: 0.55rem 1rem;
+  font-size: 0.95rem;
+  background: #2b5fff;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  font-family: inherit;
+}
+.join-dialog button:disabled, .composer button:disabled {
+  background: #b0b0b0;
+  cursor: not-allowed;
+}
+.error { color: #c33; font-size: 0.85rem; margin: 0; }
+.status-note { color: #888; font-size: 0.85rem; margin: 0; }
+
+.chat-view {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  max-width: 760px;
+  margin: 0 auto;
+  background: white;
+  border-left: 1px solid #eee;
+  border-right: 1px solid #eee;
+}
+.chat-view header {
+  padding: 0.9rem 1.5rem;
+  border-bottom: 1px solid #eee;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.chat-view h1 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.header-left, .header-right { display: flex; align-items: center; gap: 0.75rem; }
+.me {
+  font-size: 0.8rem;
+  color: #888;
+  font-weight: 500;
+}
+.participant-count {
+  font-size: 0.8rem;
+  color: #555;
+}
+.connection-status {
+  font-size: 0.8rem;
+  color: #888;
+}
+.connection-status.open { color: #2a8; }
+.connection-status.connecting { color: #aa6; }
+.connection-status.closed { color: #c33; }
+
+.message-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.message {
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.message.system {
+  color: #888;
+  font-style: italic;
+  text-align: center;
+  font-size: 0.82rem;
+}
+.message.human {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+.message .time {
+  color: #aaa;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.message .nickname {
+  font-weight: 600;
+  color: #444;
+  flex-shrink: 0;
+}
+.message .content {
+  flex: 1;
+  word-break: break-word;
+}
+
+.composer {
+  padding: 0.75rem 1.5rem;
+  border-top: 1px solid #eee;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.composer-row { display: flex; gap: 0.5rem; }
+.composer input {
+  flex: 1;
+  padding: 0.55rem 0.8rem;
+  font-size: 0.95rem;
+  border: 1px solid #d0d0d0;
+  border-radius: 6px;
+  font-family: inherit;
+}
+.composer input:focus { outline: 2px solid #2b5fff33; border-color: #2b5fff; }
+
+.error-page {
+  max-width: 500px;
+  margin: 8rem auto;
+  text-align: center;
+  padding: 2rem;
+}
+.error-page h1 { font-size: 1.4rem; margin-bottom: 0.5rem; }
+.error-page p { color: #666; }
+.error-page code {
+  background: #eee;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-family: ui-monospace, monospace;
+}

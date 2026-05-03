@@ -11,8 +11,10 @@
   "scripts": {
     "dev": "tsx src/cli/index.ts",
     "start": "tsx src/cli/index.ts start",
+    "dev:web": "cd web && npm run dev",
     "build": "tsc",
-    "typecheck": "tsc --noEmit",
+    "build:web": "cd web && npm install --silent && npm run build",
+    "typecheck": "tsc --noEmit && cd web && tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts"
   },
   "engines": {
