@@ -136,6 +136,10 @@ export class AgentQueue {
           abortSignal: abort.signal,
         })) {
           if (chunk.kind === "delta") {
+            // The accumulated buffer is what we attach to a cancellation event
+            // as `partial_content`. It only ever holds the in-flight round's
+            // text; the reset on `round_complete` (below) drops it once that
+            // round is durably persisted.
             running.accumulated += chunk.delta;
             this.session.broadcastEphemeral({
               type: "agent_chunk",
@@ -143,13 +147,29 @@ export class AgentQueue {
               task_id: task.task_id,
               delta: chunk.delta,
             });
-          } else if (chunk.kind === "complete") {
-            completed = true;
+          } else if (chunk.kind === "round_complete") {
+            // One Claude utterance is done; persist it. Multi-round tasks fire
+            // this multiple times. The terminal `complete` chunk later signals
+            // task done. Reset the accumulator so a cancellation in the next
+            // round only carries that round's partial text.
             await this.session.appendAndBroadcast({
               type: "agent_message_complete",
               task_id: task.task_id,
               content: chunk.content,
+              content_blocks: chunk.content_blocks,
             });
+            running.accumulated = "";
+          } else if (chunk.kind === "tool_result") {
+            await this.session.appendAndBroadcast({
+              type: "agent_tool_result",
+              task_id: task.task_id,
+              tool_use_id: chunk.tool_use_id,
+              tool_name: chunk.tool_name,
+              is_error: chunk.is_error,
+              content: chunk.content,
+            });
+          } else if (chunk.kind === "complete") {
+            completed = true;
           } else if (chunk.kind === "error") {
             failed = true;
             await this.session.appendAndBroadcast({

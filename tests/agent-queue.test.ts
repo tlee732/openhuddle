@@ -238,6 +238,58 @@ test("agent-queue: rate limit reports correctly without admitting requests beyon
   }
 });
 
+test("agent-queue (M3): multi-round task persists agent_message_complete then agent_tool_result in order, before next round's complete", async () => {
+  // Locks in the persistence ordering invariant: each round's agent_message_complete
+  // must land BEFORE the agent_tool_result events for the tool_use blocks it
+  // issued. A reorder would put dangling tool_use ids into the message-history
+  // reducer's pending set in the wrong order and silently corrupt resume.
+  const h = await makeHarness();
+  try {
+    let call = 0;
+    const client: AgentClient = {
+      async *streamMessage() {
+        call++;
+        if (call === 1) {
+          yield { delta: "Reading. " };
+          yield { text_block_end: true };
+          yield { tool_use: { id: "tu1", name: "Read", input: { path: "/w/foo.ts" } } };
+        } else {
+          yield { delta: "Done." };
+        }
+      },
+    };
+    const runtime = new AgentRuntime({
+      client,
+      tools: [{ name: "Read", description: "", input_schema: { type: "object", properties: {} } }],
+      toolExecutor: async () => ({ is_error: false, content: "// foo.ts contents" }),
+    });
+    const queue = new AgentQueue(h.session, runtime);
+    await queue.enqueue(buildTask("multi"));
+    await queue.drain();
+
+    const types = eventTypes(h.events);
+    const msgIdx = types.indexOf("agent_message_complete");
+    const toolIdx = types.indexOf("agent_tool_result");
+    const lastMsgIdx = types.lastIndexOf("agent_message_complete");
+    assert.ok(msgIdx >= 0 && toolIdx >= 0, "both event types must be present");
+    assert.ok(msgIdx < toolIdx, "agent_message_complete (round 1) must precede agent_tool_result");
+    assert.ok(toolIdx < lastMsgIdx, "agent_tool_result must precede the terminal agent_message_complete (round 2)");
+
+    // Round 1's complete should carry the structured content_blocks with the tool_use.
+    const round1Complete = h.events.find(
+      (e) => (e as { type?: string; content_blocks?: unknown[] }).type === "agent_message_complete" &&
+        (e as { content_blocks?: unknown[] }).content_blocks?.some(
+          (b) => (b as { type?: string }).type === "tool_use",
+        ),
+    ) as { content_blocks: { type: string; id?: string }[] } | undefined;
+    assert.ok(round1Complete, "round 1's agent_message_complete must carry tool_use in content_blocks");
+    const toolUse = round1Complete!.content_blocks.find((b) => b.type === "tool_use");
+    assert.equal(toolUse?.id, "tu1");
+  } finally {
+    await h.cleanup();
+  }
+});
+
 test("agent-queue: agent disabled (null client) yields error event, no crash", async () => {
   const h = await makeHarness();
   try {

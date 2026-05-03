@@ -150,7 +150,32 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         },
       };
     }
-    case "agent_message_complete":
+    case "agent_message_complete": {
+      // Multi-round (M3+): a round that issued tool_use is followed by tool
+      // execution and another round, so the task is not yet complete. The
+      // terminal round has no tool_use blocks (Claude's "I'm done" reply) —
+      // only then do we omit the task. The streaming partial buffer also
+      // resets so the next round's deltas don't append to this round's text.
+      // Empty `content_blocks: []` and any block array without tool_use are
+      // treated as terminal (legacy parity).
+      const hasToolUse = e.content_blocks?.some((b) => b.type === "tool_use") ?? false;
+      const task = state.agentTasks[e.task_id];
+      const events = [...state.events, e];
+      if (hasToolUse && task) {
+        return {
+          ...state,
+          events,
+          agentTasks: { ...state.agentTasks, [e.task_id]: { ...task, partial: "" } },
+          lastSeq: e.seq,
+        };
+      }
+      return {
+        ...state,
+        events,
+        agentTasks: omitKey(state.agentTasks, e.task_id),
+        lastSeq: e.seq,
+      };
+    }
     case "agent_task_failed":
     case "agent_task_cancelled":
       return {

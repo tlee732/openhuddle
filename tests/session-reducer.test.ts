@@ -262,3 +262,76 @@ test("session-reducer: agent_rate_limited error after join routes to agentError"
   assert.equal(state.agentError, "agent_rate_limited");
   assert.equal(state.composerError, null);
 });
+
+test("session-reducer (M3): agent_message_complete WITH tool_use keeps the task alive and resets partial", () => {
+  // Multi-round task: round 1 streams text + a tool_use block. Until the
+  // terminal round arrives, the task must stay in agentTasks so the next
+  // round's chunks have something to attach to. The streaming `partial`
+  // buffer resets so round 2's deltas don't append to round 1's text.
+  let state: SessionState = initialSessionState;
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "agent_task_queued", seq: 0, ts: 0, task_id: "t1", kind: "response", triggered_by_seq: 0, triggered_by_nickname: "alice" },
+  });
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "agent_task_started", seq: 1, ts: 0, task_id: "t1" },
+  });
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "agent_chunk", ts: 0, task_id: "t1", delta: "Reading. " },
+  });
+  assert.equal(state.agentTasks["t1"]?.partial, "Reading. ");
+  state = sessionReducer(state, {
+    type: "event",
+    event: {
+      type: "agent_message_complete",
+      seq: 2,
+      ts: 0,
+      task_id: "t1",
+      content: "Reading. ",
+      content_blocks: [
+        { type: "text", text: "Reading. " },
+        { type: "tool_use", id: "tu1", name: "Read", input: { path: "/w/foo.ts" } },
+      ],
+    },
+  });
+  // Task still present (more rounds coming after tool_result), partial reset.
+  assert.ok("t1" in state.agentTasks, "task must stay alive while tool_use is pending");
+  assert.equal(state.agentTasks["t1"].partial, "", "partial must reset between rounds");
+});
+
+test("session-reducer (M3): agent_message_complete WITHOUT tool_use is terminal and drops the task", () => {
+  let state: SessionState = initialSessionState;
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "agent_task_queued", seq: 0, ts: 0, task_id: "t1", kind: "response", triggered_by_seq: 0, triggered_by_nickname: "alice" },
+  });
+  state = sessionReducer(state, {
+    type: "event",
+    event: {
+      type: "agent_message_complete",
+      seq: 1,
+      ts: 0,
+      task_id: "t1",
+      content: "Done.",
+      content_blocks: [{ type: "text", text: "Done." }],
+    },
+  });
+  assert.ok(!("t1" in state.agentTasks), "task must be dropped when content_blocks has no tool_use");
+});
+
+test("session-reducer (M3): legacy agent_message_complete (no content_blocks) is terminal", () => {
+  // Pre-M3 agent_message_complete events have no content_blocks. Treat them as
+  // terminal (the old behavior) so old logs replay correctly.
+  let state: SessionState = initialSessionState;
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "agent_task_queued", seq: 0, ts: 0, task_id: "t1", kind: "response", triggered_by_seq: 0, triggered_by_nickname: "alice" },
+  });
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "agent_message_complete", seq: 1, ts: 0, task_id: "t1", content: "ok" },
+  });
+  assert.ok(!("t1" in state.agentTasks));
+});
