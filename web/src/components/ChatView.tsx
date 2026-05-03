@@ -7,6 +7,7 @@ import { MessageComposer } from "./MessageComposer";
 import { TypingIndicator } from "./TypingIndicator";
 import { PresenceSidebar } from "./PresenceSidebar";
 import { ArtifactPanel } from "./ArtifactPanel";
+import { CollapsedEdge } from "./CollapsedEdge";
 import {
   ARTIFACT_DEFAULT_WIDTH,
   shouldShowUnreadBadge,
@@ -70,10 +71,10 @@ export function ChatView({
   const [showArtifact, setShowArtifact] = useState(true);
   const [artifactWidth, setArtifactWidth] = useState(ARTIFACT_DEFAULT_WIDTH);
 
-  // Track the last artifactSeq the user has acknowledged (by having the panel
-  // open). The badge fires on the header toggle when artifactSeq advances
-  // past this. While the panel is open, every new artifactSeq counts as
-  // acknowledged immediately.
+  // Track the last artifactSeq the user has acknowledged (panel open). The
+  // unread dot on the right edge strip fires when artifactSeq advances past
+  // this. While the panel is open every new artifactSeq counts as immediately
+  // acknowledged.
   const [seenSeq, setSeenSeq] = useState<number | null>(null);
   useEffect(() => {
     if (showArtifact && artifactSeq !== null) {
@@ -91,23 +92,6 @@ export function ChatView({
           {myNickname && <span className="me">you: {myNickname}</span>}
         </div>
         <div className="header-right">
-          <button
-            className={`header-toggle ${showParticipants ? "active" : ""}`}
-            onClick={() => setShowParticipants((v) => !v)}
-            aria-pressed={showParticipants}
-            title={showParticipants ? "Hide participants" : "Show participants"}
-          >
-            Participants · {participants.length}
-          </button>
-          <button
-            className={`header-toggle ${showArtifact ? "active" : ""}`}
-            onClick={() => setShowArtifact((v) => !v)}
-            aria-pressed={showArtifact}
-            title={showArtifact ? "Hide artifact" : "Show artifact"}
-          >
-            Artifact
-            {hasUnreadArtifact && <span className="unread-dot" aria-label="unread updates" />}
-          </button>
           <ConnectionStatus status={status} />
         </div>
       </header>
@@ -118,12 +102,18 @@ export function ChatView({
         </div>
       )}
       <div className="chat-body">
-        {showParticipants && (
+        {showParticipants ? (
           <PresenceSidebar
             participants={participants}
             myConnectionId={myConnectionId}
             typingByConnId={typingByConnId}
             onClose={() => setShowParticipants(false)}
+          />
+        ) : (
+          <CollapsedEdge
+            side="left"
+            label="Show participants"
+            onExpand={() => setShowParticipants(true)}
           />
         )}
         <main className="chat-main">
@@ -135,7 +125,7 @@ export function ChatView({
           <TypingIndicator nicknames={typingNicknames} />
           <MessageComposer onSend={onSendMessage} onTyping={onTyping} error={composerError} />
         </main>
-        {showArtifact && (
+        {showArtifact ? (
           <ArtifactPanel
             content={artifactContent}
             previousContent={previousArtifactContent}
@@ -143,6 +133,13 @@ export function ChatView({
             width={artifactWidth}
             onClose={() => setShowArtifact(false)}
             onWidthChange={setArtifactWidth}
+          />
+        ) : (
+          <CollapsedEdge
+            side="right"
+            label="Show artifact"
+            hasUnread={hasUnreadArtifact}
+            onExpand={() => setShowArtifact(true)}
           />
         )}
       </div>

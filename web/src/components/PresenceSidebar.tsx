@@ -22,12 +22,12 @@ export function PresenceSidebar({
       <header className="panel-header">
         <h2>Participants · {participants.length}</h2>
         <button
-          className="panel-close"
+          className="panel-collapse"
           onClick={onClose}
-          aria-label="Close participants"
-          title="Close"
+          aria-label="Collapse participants"
+          title="Collapse"
         >
-          ×
+          ‹
         </button>
       </header>
       <div className="presence">

@@ -146,6 +146,14 @@ export function ArtifactPanel({
         aria-label="Resize artifact panel"
       />
       <header className="panel-header">
+        {/*
+          Future multi-artifact slot: today this is just a static "Artifact"
+          title. When we support multiple artifacts (PRD / tech design /
+          mockups loaded into the same drawer), this wraps in a dropdown or
+          tab strip and the body switches based on selection. Plumbing change
+          would be: SessionState.artifactsById, server emits artifact_id on
+          each artifact_updated, ArtifactPanel takes activeArtifactId.
+        */}
         <div className="panel-title-group">
           <h2>Artifact</h2>
           {subtitle && <span className="panel-subtitle">{subtitle}</span>}
@@ -171,12 +179,12 @@ export function ArtifactPanel({
             )}
           </button>
           <button
-            className="panel-close"
+            className="panel-collapse"
             onClick={onClose}
-            aria-label="Close artifact"
-            title="Close"
+            aria-label="Collapse artifact"
+            title="Collapse"
           >
-            ×
+            ›
           </button>
         </div>
       </header>

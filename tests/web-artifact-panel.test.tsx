@@ -77,10 +77,11 @@ test("ArtifactPanel: applies the requested width on the panel frame", () => {
   assert.ok(/style="width:\s*512px"/.test(html), "width prop must be applied to the frame");
 });
 
-test("ArtifactPanel: renders the resize handle and a close button", () => {
+test("ArtifactPanel: renders the resize handle and a collapse button", () => {
+  // M3.5g: × close became a › collapse arrow with corresponding label change.
   const html = render({ content: "x", updatedAt: null });
   assert.ok(html.includes("resize-handle"), "resize handle must be present");
-  assert.ok(/aria-label="Close artifact"/.test(html), "close button must be labeled");
+  assert.ok(/aria-label="Collapse artifact"/.test(html), "collapse button must be labeled");
 });
 
 // === diff toggle (M3.5e) ===

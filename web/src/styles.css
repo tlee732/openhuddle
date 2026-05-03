@@ -67,34 +67,6 @@ body {
 }
 .header-left { display: flex; align-items: center; gap: 0.75rem; }
 .header-right { display: flex; align-items: center; gap: 0.5rem; }
-.header-toggle {
-  background: white;
-  /* Visible border on inactive state so a closed-panel toggle still reads
-     as a clickable button — without the border it looked like a plain
-     text label and users couldn't tell it was the way to bring the panel
-     back. Active toggles override with the blue treatment below. */
-  border: 1px solid #ddd;
-  padding: 0.3rem 0.6rem;
-  border-radius: 4px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: #666;
-  cursor: pointer;
-  font-family: inherit;
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-.header-toggle:hover {
-  color: #2b5fff;
-  border-color: #b8c8ff;
-  background: #f5f8ff;
-}
-.header-toggle.active {
-  color: #2b5fff;
-  background: #e7eeff;
-  border-color: #b8c8ff;
-}
 .me {
   font-size: 0.8rem;
   color: #888;
@@ -176,7 +148,8 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.panel-close {
+.panel-close,
+.panel-collapse {
   background: transparent;
   border: none;
   font-size: 1.2rem;
@@ -187,7 +160,14 @@ body {
   font-family: inherit;
   flex-shrink: 0;
 }
-.panel-close:hover { color: #444; }
+.panel-close:hover,
+.panel-collapse:hover { color: #2b5fff; }
+.panel-collapse {
+  /* Arrow chevron — slightly bolder than × so the directional cue reads
+     well at this size. */
+  font-size: 1.4rem;
+  font-weight: 600;
+}
 .panel-header-controls {
   display: flex;
   align-items: center;
@@ -349,16 +329,66 @@ details.diff-removed-collapsed[open] > summary::before { content: "▾ "; }
   100% { border-color: transparent; background: transparent; }
 }
 
-/* Unread dot on the header Artifact toggle when the panel is closed and the
-   artifact updates. Sits to the right of the button label. */
-.header-toggle .unread-dot {
-  display: inline-block;
+/* Collapsed-edge strip — replaces the hidden panel with a thin clickable bar.
+   Subtle border at rest so the user can see "there's a hideable thing here";
+   hover widens the strip and brightens the chevron so it reads as a clear
+   button. The unread dot lives at the top of the strip when the artifact has
+   pending updates the user hasn't seen.
+
+   M3.5g: replaced the previous header toggle buttons. The chevron points INTO
+   the chat (the direction the panel will expand back to). */
+.collapsed-edge {
+  width: 12px;
+  background: #fafafa;
+  border: none;
+  border-left: 1px solid #eee;
+  border-right: 1px solid #eee;
+  cursor: pointer;
+  padding: 0;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+  transition: width 0.12s ease, background 0.12s ease;
+}
+.collapsed-edge.left {
+  border-right: 1px solid #eee;
+  border-left: none;
+}
+.collapsed-edge.right {
+  border-left: 1px solid #eee;
+  border-right: none;
+}
+.collapsed-edge:hover {
+  width: 28px;
+  background: #f0f4ff;
+}
+.collapsed-edge-chevron {
+  color: #aaa;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1;
+  transition: color 0.12s, transform 0.12s;
+}
+.collapsed-edge:hover .collapsed-edge-chevron {
+  color: #2b5fff;
+  transform: scale(1.2);
+}
+.collapsed-edge-unread {
+  position: absolute;
+  top: 0.6rem;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: #2b5fff;
-  margin-left: 0.4rem;
-  vertical-align: middle;
+  /* Subtle ring so the dot reads even if the strip background is similar
+     to the chat. */
+  box-shadow: 0 0 0 1px #fafafa;
+}
+@media (max-width: 640px) {
+  .collapsed-edge { display: none; }
 }
 
 .presence {
