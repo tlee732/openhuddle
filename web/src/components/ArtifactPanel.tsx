@@ -2,12 +2,16 @@
 // for the project convention.
 import React, { useEffect, useRef, useState } from "react";
 import { renderMarkdown } from "../lib/renderMarkdown";
+import { clampArtifactWidth } from "../lib/unreadBadge";
 
 void React;
 
 interface Props {
   content: string | null;
   updatedAt: number | null;
+  width: number;
+  onClose: () => void;
+  onWidthChange: (w: number) => void;
 }
 
 function formatRelative(now: number, ts: number): string {
@@ -22,13 +26,17 @@ function formatRelative(now: number, ts: number): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-export function ArtifactPanel({ content, updatedAt }: Props): JSX.Element {
-  // Toggle a `pulse` class for ~900ms after each content change. We deliberately
-  // don't re-mount the body via `key` — that would discard the user's scroll
-  // position and any active text selection on every Edit, which is intolerable
-  // when Claude appends to a long artifact while the user is reading it. Class
-  // toggle preserves DOM identity; the keyframe restart is forced by removing
-  // and reapplying the class via render.
+export function ArtifactPanel({
+  content,
+  updatedAt,
+  width,
+  onClose,
+  onWidthChange,
+}: Props): JSX.Element {
+  // Pulse class toggles for ~900ms after each content change. NOT a key
+  // re-mount: that would discard the user's scroll position and active text
+  // selection on every Edit, which is intolerable when Claude appends to a
+  // long artifact while the user is reading it.
   const [pulsing, setPulsing] = useState(false);
   const lastContentRef = useRef<string | null>(content);
   useEffect(() => {
@@ -40,9 +48,8 @@ export function ArtifactPanel({ content, updatedAt }: Props): JSX.Element {
     }
   }, [content]);
 
-  // Re-render once a minute so the relative time stays fresh while the user
-  // sits on the artifact tab. Cheap (single setInterval), but skip when there's
-  // nothing to time.
+  // Re-render once every 30s so "Updated 2m ago" stays fresh while the user
+  // sits on the panel. Skip when there's nothing to time.
   const [, setNow] = useState(Date.now());
   useEffect(() => {
     if (updatedAt === null) return;
@@ -50,22 +57,78 @@ export function ArtifactPanel({ content, updatedAt }: Props): JSX.Element {
     return (): void => clearInterval(id);
   }, [updatedAt]);
 
-  if (content === null) {
-    return (
-      <div className="artifact-panel empty">
-        <p className="empty-message">No artifact yet — Claude hasn't written one.</p>
-      </div>
-    );
+  // Drag-to-resize: track the starting cursor X and panel width when the user
+  // grabs the handle, then update via document-level mousemove so the drag
+  // continues even if the cursor leaves the handle. Document-level mouseup
+  // ends the drag.
+  const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
+  useEffect(() => {
+    function onMove(e: MouseEvent): void {
+      if (!dragRef.current) return;
+      // Handle is on the LEFT edge of the panel; dragging right shrinks the
+      // panel (chat takes the freed space).
+      const delta = e.clientX - dragRef.current.startX;
+      onWidthChange(clampArtifactWidth(dragRef.current.startWidth - delta));
+    }
+    function onUp(): void {
+      dragRef.current = null;
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
+    }
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+    return (): void => {
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+    };
+  }, [onWidthChange]);
+
+  function startDrag(e: React.MouseEvent): void {
+    e.preventDefault();
+    dragRef.current = { startX: e.clientX, startWidth: width };
+    // Body-level cursor + select disable so the cursor stays consistent and
+    // text doesn't get accidentally selected mid-drag.
+    document.body.style.userSelect = "none";
+    document.body.style.cursor = "col-resize";
   }
-  const html = renderMarkdown(content);
+
   const subtitle = updatedAt === null ? null : `Updated ${formatRelative(Date.now(), updatedAt)}`;
+
   return (
-    <div className="artifact-panel">
-      {subtitle && <div className="artifact-meta">{subtitle}</div>}
+    <aside className="artifact-panel-frame" style={{ width }}>
       <div
-        className={`artifact-body markdown${pulsing ? " pulse" : ""}`}
-        dangerouslySetInnerHTML={{ __html: html }}
+        className="resize-handle"
+        onMouseDown={startDrag}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize artifact panel"
       />
-    </div>
+      <header className="panel-header">
+        <div className="panel-title-group">
+          <h2>Artifact</h2>
+          {subtitle && <span className="panel-subtitle">{subtitle}</span>}
+        </div>
+        <button
+          className="panel-close"
+          onClick={onClose}
+          aria-label="Close artifact"
+          title="Close"
+        >
+          ×
+        </button>
+      </header>
+      {content === null ? (
+        <div className="artifact-panel empty">
+          <p className="empty-message">No artifact yet — Claude hasn't written one.</p>
+        </div>
+      ) : (
+        <div className="artifact-panel">
+          <div
+            className={`artifact-body markdown${pulsing ? " pulse" : ""}`}
+            dangerouslySetInnerHTML={{ __html: renderMarkdown(content) }}
+          />
+        </div>
+      )}
+    </aside>
   );
 }

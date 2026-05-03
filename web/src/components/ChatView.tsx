@@ -1,10 +1,19 @@
+// React import — see MessageItem.tsx for the project convention.
+import React, { useEffect, useState } from "react";
 import type { Participant, PersistentEvent } from "../types";
 import { ConnectionStatus } from "./ConnectionStatus";
 import { MessageList } from "./MessageList";
 import { MessageComposer } from "./MessageComposer";
 import { TypingIndicator } from "./TypingIndicator";
-import { RightRail } from "./RightRail";
+import { PresenceSidebar } from "./PresenceSidebar";
+import { ArtifactPanel } from "./ArtifactPanel";
+import {
+  ARTIFACT_DEFAULT_WIDTH,
+  shouldShowUnreadBadge,
+} from "../lib/unreadBadge";
 import type { AgentTaskUiState } from "../hooks/sessionReducer";
+
+void React;
 
 interface Props {
   events: PersistentEvent[];
@@ -52,6 +61,26 @@ export function ChatView({
   onClearAgentError,
 }: Props): JSX.Element {
   const typingNicknames = Object.values(typingByConnId);
+
+  // Panel visibility + artifact width are local UI state. localStorage
+  // persistence is M3.6+ polish.
+  const [showParticipants, setShowParticipants] = useState(true);
+  const [showArtifact, setShowArtifact] = useState(true);
+  const [artifactWidth, setArtifactWidth] = useState(ARTIFACT_DEFAULT_WIDTH);
+
+  // Track the last artifactSeq the user has acknowledged (by having the panel
+  // open). The badge fires on the header toggle when artifactSeq advances
+  // past this. While the panel is open, every new artifactSeq counts as
+  // acknowledged immediately.
+  const [seenSeq, setSeenSeq] = useState<number | null>(null);
+  useEffect(() => {
+    if (showArtifact && artifactSeq !== null) {
+      setSeenSeq(artifactSeq);
+    }
+  }, [showArtifact, artifactSeq]);
+
+  const hasUnreadArtifact = shouldShowUnreadBadge(showArtifact, artifactSeq, seenSeq);
+
   return (
     <div className="chat-view">
       <header>
@@ -59,7 +88,26 @@ export function ChatView({
           <h1>openhuddle</h1>
           {myNickname && <span className="me">you: {myNickname}</span>}
         </div>
-        <ConnectionStatus status={status} />
+        <div className="header-right">
+          <button
+            className={`header-toggle ${showParticipants ? "active" : ""}`}
+            onClick={() => setShowParticipants((v) => !v)}
+            aria-pressed={showParticipants}
+            title={showParticipants ? "Hide participants" : "Show participants"}
+          >
+            Participants · {participants.length}
+          </button>
+          <button
+            className={`header-toggle ${showArtifact ? "active" : ""}`}
+            onClick={() => setShowArtifact((v) => !v)}
+            aria-pressed={showArtifact}
+            title={showArtifact ? "Hide artifact" : "Show artifact"}
+          >
+            Artifact
+            {hasUnreadArtifact && <span className="unread-dot" aria-label="unread updates" />}
+          </button>
+          <ConnectionStatus status={status} />
+        </div>
       </header>
       {agentError && (
         <div className="banner error">
@@ -68,6 +116,14 @@ export function ChatView({
         </div>
       )}
       <div className="chat-body">
+        {showParticipants && (
+          <PresenceSidebar
+            participants={participants}
+            myConnectionId={myConnectionId}
+            typingByConnId={typingByConnId}
+            onClose={() => setShowParticipants(false)}
+          />
+        )}
         <main className="chat-main">
           <MessageList
             events={events}
@@ -77,14 +133,15 @@ export function ChatView({
           <TypingIndicator nicknames={typingNicknames} />
           <MessageComposer onSend={onSendMessage} onTyping={onTyping} error={composerError} />
         </main>
-        <RightRail
-          participants={participants}
-          myConnectionId={myConnectionId}
-          typingByConnId={typingByConnId}
-          artifactContent={artifactContent}
-          artifactUpdatedAt={artifactUpdatedAt}
-          artifactSeq={artifactSeq}
-        />
+        {showArtifact && (
+          <ArtifactPanel
+            content={artifactContent}
+            updatedAt={artifactUpdatedAt}
+            width={artifactWidth}
+            onClose={() => setShowArtifact(false)}
+            onWidthChange={setArtifactWidth}
+          />
+        )}
       </div>
     </div>
   );

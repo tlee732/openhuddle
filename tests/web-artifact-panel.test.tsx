@@ -13,7 +13,16 @@ import { ArtifactPanel } from "../web/src/components/ArtifactPanel.tsx";
 void React;
 
 function render(props: { content: string | null; updatedAt: number | null }): string {
-  return renderToStaticMarkup(<ArtifactPanel {...props} />);
+  // M3.5d: ArtifactPanel now owns close + width handlers. Tests don't exercise
+  // the drag/close paths (those need real DOM events), so stub them.
+  return renderToStaticMarkup(
+    <ArtifactPanel
+      {...props}
+      width={380}
+      onClose={() => undefined}
+      onWidthChange={() => undefined}
+    />,
+  );
 }
 
 test("ArtifactPanel: renders empty-state message when content is null", () => {
@@ -36,14 +45,33 @@ test("ArtifactPanel: renders markdown headings as <h1>/<h2>", () => {
 
 test("ArtifactPanel: shows last-updated subtitle when updatedAt is non-null", () => {
   const html = render({ content: "x", updatedAt: Date.now() });
-  // Subtitle starts with "Updated " — the relative formatting ("just now",
-  // "5s ago", etc.) follows. Verify the prefix appears in artifact-meta.
-  assert.ok(/<div class="artifact-meta">Updated /.test(html));
+  // Subtitle now lives in the panel header. Format prefix is "Updated ".
+  assert.ok(/<span class="panel-subtitle">Updated /.test(html));
 });
 
 test("ArtifactPanel: omits the last-updated subtitle when updatedAt is null", () => {
   const html = render({ content: "x", updatedAt: null });
-  assert.ok(!html.includes("artifact-meta"));
+  assert.ok(!html.includes("panel-subtitle"));
+});
+
+test("ArtifactPanel: applies the requested width on the panel frame", () => {
+  const html = renderToStaticMarkup(
+    <ArtifactPanel
+      content="x"
+      updatedAt={null}
+      width={512}
+      onClose={() => undefined}
+      onWidthChange={() => undefined}
+    />,
+  );
+  // React serializes inline style as "width:512px" (no spaces in static markup).
+  assert.ok(/style="width:\s*512px"/.test(html), "width prop must be applied to the frame");
+});
+
+test("ArtifactPanel: renders the resize handle and a close button", () => {
+  const html = render({ content: "x", updatedAt: null });
+  assert.ok(html.includes("resize-handle"), "resize handle must be present");
+  assert.ok(/aria-label="Close artifact"/.test(html), "close button must be labeled");
 });
 
 test("ArtifactPanel: server-render of the body has the artifact-body and markdown classes", () => {
