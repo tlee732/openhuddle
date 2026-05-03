@@ -15,6 +15,7 @@
 // they appear in different positions of the diff array.
 
 import { diffWordsWithSpace } from "diff";
+import { renderMarkdown } from "./renderMarkdown";
 
 export interface ArtifactDiffResult {
   // Markdown source with <ins class="diff-add"> / <del class="diff-del">
@@ -73,15 +74,37 @@ export function diffArtifact(previous: string, current: string): ArtifactDiffRes
 }
 
 // Wrap text in `<tag class="cls">…</tag>` PER BLOCK. Markdown blocks (paragraph,
-// heading, list) are separated by blank lines. A single <ins> wrapping multiple
-// blocks gets re-balanced by marked into degenerate output (the tag collapses,
-// leaving block content unhighlighted), so we emit one wrapper per block. The
-// blank-line separators between blocks stay outside the wrappers, so marked
-// still parses each block correctly.
+// heading, list) are separated by blank lines. A single <ins>/<del> wrapping
+// multiple blocks gets re-balanced by marked into degenerate output (the tag
+// collapses, leaving block content unhighlighted), so we emit one wrapper per
+// block. The blank-line separators between blocks stay outside the wrappers,
+// so marked still parses each block correctly.
+//
+// Special case for multi-block <del>: collapse into a single <details>
+// summary so a section rewrite doesn't spew N struck-through blocks before
+// the user gets to the new content. The summary shows "removed N lines" and
+// the full struck-through markdown lives behind a click. Multi-block <ins>
+// stays per-block visible — added content is what the user wants to see.
 function wrapPerBlock(text: string, tag: "ins" | "del", cls: string): string {
-  // Empty text — emit nothing rather than an empty wrapper.
   if (text.length === 0) return "";
   const blocks = text.split(/\n\n+/);
+  const nonEmptyBlocks = blocks.filter((b) => b.length > 0);
+
+  if (tag === "del" && nonEmptyBlocks.length > 1) {
+    // The removed content is rendered through marked recursively so the
+    // markdown inside the <details> displays as headings/lists/etc. — not
+    // raw markdown source. DOMPurify allows <details>/<summary> by default
+    // and re-runs on the inner render so the safety boundary is preserved.
+    const lineCount = text.replace(/^\n+|\n+$/g, "").split("\n").length;
+    const renderedHtml = renderMarkdown(text);
+    return (
+      `<details class="diff-removed-collapsed">` +
+      `<summary>removed ${lineCount} ${lineCount === 1 ? "line" : "lines"}</summary>` +
+      `<div class="diff-removed-body">${renderedHtml}</div>` +
+      `</details>`
+    );
+  }
+
   const sep = text.match(/\n\n+/g) ?? [];
   const out: string[] = [];
   for (let i = 0; i < blocks.length; i++) {

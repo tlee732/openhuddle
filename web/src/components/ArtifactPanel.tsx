@@ -65,6 +65,13 @@ export function ArtifactPanel({
   // View mode is local to the panel — switching back to Rendered always shows
   // the clean current content. Per the design discussion, the choice does
   // not persist across reloads.
+  //
+  // It also resets to "rendered" when the panel is closed and reopened,
+  // because ChatView conditionally renders ArtifactPanel ({showArtifact &&
+  // <ArtifactPanel/>}) so closing unmounts this component and useState
+  // re-initializes on remount. Don't lift this state to ChatView without
+  // adding an explicit reset on showArtifact transitions — quietly preserving
+  // viewMode across close+open is the bug we're avoiding here.
   const [viewMode, setViewMode] = useState<ViewMode>("rendered");
 
   // Diff is computed on demand (memoized on prev/curr) and only when there's

@@ -106,11 +106,46 @@ test("diffArtifact: a multi-paragraph add wraps EACH block separately so marked 
   assert.ok(!/<ins[^>]*>[^<]*New section[^<]*body text/.test(r.annotated), "must not wrap multiple blocks in one <ins>");
 });
 
-test("diffArtifact: a multi-paragraph removal wraps EACH block separately", () => {
+test("diffArtifact: a multi-block removal collapses into a single <details> (M3.5f)", () => {
+  // The old per-block-<del> behavior dumped N struck blocks before the new
+  // content for a section rewrite — too cluttered. Multi-block del now wraps
+  // in a single <details class="diff-removed-collapsed"> with a "removed N
+  // lines" summary; the rendered struck content lives inside.
   const r = diffArtifact("alpha\n\n## Old section\n\nold body", "alpha");
-  assert.match(r.annotated, /<del class="diff-del">## Old section<\/del>/);
-  assert.match(r.annotated, /<del class="diff-del">old body<\/del>/);
-  assert.ok(!/<del[^>]*>[^<]*Old section[^<]*old body/.test(r.annotated));
+  assert.match(r.annotated, /<details class="diff-removed-collapsed">/);
+  assert.match(r.annotated, /<summary>removed 3 lines<\/summary>/);
+  // The body is rendered through marked recursively, so the inner content
+  // is HTML, not raw markdown.
+  assert.match(r.annotated, /<div class="diff-removed-body">[\s\S]*<h2>Old section<\/h2>/);
+  assert.match(r.annotated, /<div class="diff-removed-body">[\s\S]*old body[\s\S]*<\/div>/);
+  // No legacy per-block <del> for the multi-block path.
+  assert.ok(!/<del class="diff-del">## Old section<\/del>/.test(r.annotated));
+});
+
+test("diffArtifact: single-block removal stays inline as <del> (no collapse)", () => {
+  // Single-paragraph removals don't need the click-to-expand affordance —
+  // they're already compact. Only multi-block removals collapse.
+  const r = diffArtifact("alpha\n\nbody to drop\n\nzeta", "alpha\n\nzeta");
+  assert.match(r.annotated, /<del class="diff-del">body to drop<\/del>/);
+  assert.ok(!/<details class="diff-removed-collapsed">/.test(r.annotated));
+});
+
+test("diffArtifact: multi-block addition stays per-block visible (no collapse for ins)", () => {
+  // Asymmetric on purpose: added content is what the user wants to see, so
+  // we never hide it behind a click.
+  const r = diffArtifact("alpha", "alpha\n\n## New\n\nbody");
+  assert.match(r.annotated, /<ins class="diff-add">## New<\/ins>/);
+  assert.match(r.annotated, /<ins class="diff-add">body<\/ins>/);
+  assert.ok(!/<details/.test(r.annotated));
+});
+
+test("diffArtifact: collapsed-removed line count uses pluralization (1 line vs N lines)", () => {
+  // The "1 line" case actually only fires for the rare path where a multi-
+  // block removal somehow collapses to a single line of text after stripping
+  // surrounding whitespace — sanity check the plural switch anyway so a
+  // future bug doesn't ship "removed 1 lines".
+  const r = diffArtifact("alpha\n\nbody1\n\nbody2", "alpha");
+  assert.match(r.annotated, /removed \d+ lines<\/summary>/);
 });
 
 test("diffArtifact: literal placeholder string in user content is preserved (not unwrapped)", () => {

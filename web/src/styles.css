@@ -68,20 +68,28 @@ body {
 .header-left { display: flex; align-items: center; gap: 0.75rem; }
 .header-right { display: flex; align-items: center; gap: 0.5rem; }
 .header-toggle {
-  background: transparent;
-  border: 1px solid transparent;
+  background: white;
+  /* Visible border on inactive state so a closed-panel toggle still reads
+     as a clickable button — without the border it looked like a plain
+     text label and users couldn't tell it was the way to bring the panel
+     back. Active toggles override with the blue treatment below. */
+  border: 1px solid #ddd;
   padding: 0.3rem 0.6rem;
   border-radius: 4px;
   font-size: 0.78rem;
   font-weight: 600;
-  color: #888;
+  color: #666;
   cursor: pointer;
   font-family: inherit;
   position: relative;
   display: inline-flex;
   align-items: center;
 }
-.header-toggle:hover { color: #444; background: #f3f3f3; }
+.header-toggle:hover {
+  color: #2b5fff;
+  border-color: #b8c8ff;
+  background: #f5f8ff;
+}
 .header-toggle.active {
   color: #2b5fff;
   background: #e7eeff;
@@ -245,6 +253,39 @@ body {
   border-radius: 2px;
   padding: 0 1px;
 }
+
+/* Collapsed-removed cluster (M3.5f): a multi-block <del> becomes a single
+   <details> so a section rewrite doesn't spew the entire old section before
+   the new one. Summary stays compact; the rendered struck content lives
+   inside, click to expand. */
+details.diff-removed-collapsed {
+  background: rgba(220, 53, 69, 0.05);
+  border: 1px dashed #f1aeb5;
+  border-radius: 4px;
+  padding: 0.3rem 0.6rem;
+  margin: 0.4rem 0;
+}
+details.diff-removed-collapsed > summary {
+  cursor: pointer;
+  font-size: 0.78rem;
+  color: #8a1f2b;
+  font-weight: 600;
+  list-style: none;
+  user-select: none;
+}
+details.diff-removed-collapsed > summary::-webkit-details-marker { display: none; }
+details.diff-removed-collapsed > summary::before { content: "▸ "; }
+details.diff-removed-collapsed[open] > summary::before { content: "▾ "; }
+.diff-removed-body {
+  margin-top: 0.4rem;
+  text-decoration: line-through;
+  text-decoration-color: rgba(138, 31, 43, 0.55);
+  opacity: 0.75;
+}
+/* Strip default block margins INSIDE the collapsed body so the contents sit
+   tight under the summary. */
+.diff-removed-body > *:first-child { margin-top: 0; }
+.diff-removed-body > *:last-child { margin-bottom: 0; }
 
 .artifact-panel {
   padding: 1rem;
