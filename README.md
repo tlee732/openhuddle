@@ -58,6 +58,11 @@ See `src/` for the layout:
 - `src/protocol/` — wire protocol (events + commands)
 - `src/shared/` — id generation and other utilities
 
+## Security notes
+
+- **Session token in the URL.** The local URL printed by `openhuddle start` includes the session token as a query parameter. That's convenient for sharing but means the token can land in browser history, server access logs, and HTTP `Referer` headers from any external link the page later loads. Acceptable for the MVP (single host, trusted network), but the share URL pattern (M4 + `cloudflared`) needs hardening — likely a one-time-use redirect that exchanges the URL token for a session cookie.
+- **Read-only filesystem access for joiners.** Once tools land (M3), the host's workspace is readable by anyone with the share link via Claude. The host consents by running `start` with that workspace; treat the workspace as "what you'd be willing to put on a screen-share."
+
 ## License
 
 MIT.

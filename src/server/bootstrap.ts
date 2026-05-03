@@ -29,8 +29,7 @@ export async function bootstrap(opts: BootstrapOptions): Promise<void> {
   await session.appendSessionCreated();
 
   const httpServer = await startHttpServer(opts);
-  // eslint-disable-next-line no-new -- gateway attaches via httpServer 'upgrade'; lifetime tied to server.
-  new WSGateway({ httpServer, session });
+  const wsGateway = new WSGateway({ httpServer, session });
 
   const localUrl = `http://localhost:${opts.port}/?token=${encodeURIComponent(token)}`;
   console.log("");
@@ -49,11 +48,21 @@ export async function bootstrap(opts: BootstrapOptions): Promise<void> {
       if (shuttingDown) return;
       shuttingDown = true;
       console.log("\nshutting down...");
-      httpServer.close();
+      // Wait for httpServer.close to drain in-flight connections before closing
+      // the EventLog handle — otherwise an in-flight WS write can race with the
+      // handle close and throw "EventLog not open", losing the event on disk.
+      // Force-close active WS connections, wait for their close handlers to
+      // finish (so participant_left writes get queued), then wait for the HTTP
+      // server itself, then drain pending log writes. Order matters: closing
+      // the EventLog before close handlers run would lose the events to EBADF.
+      await wsGateway.drain({ forceClose: true });
+      await new Promise<void>((closed) => httpServer.close(() => closed()));
+      await session.drain();
       try {
         await log.close();
       } catch (e) {
         console.error("error closing event log:", e);
+        process.exitCode = 1; // signal abnormal shutdown to operators / CI
       }
       resolve();
     };

@@ -1,12 +1,12 @@
 // In-memory session state. Owns the seq counter, participant map, broadcast set,
 // and persists every persistent event to the EventLog.
 //
-// Concurrency note: seq assignment + push-to-events + broadcast are synchronous
-// within appendAndBroadcast (no `await` between them), so the seq order matches
-// the broadcast order even when multiple appends are in flight. The fsync awaits
-// after broadcast — losing a fsync after broadcast means a transient on-disk
-// inconsistency that's resolved on the next successful write. Acceptable for MVP;
-// revisit when M6 (resume) lands.
+// Durability ordering: appendAndBroadcast serializes writes through `writeQueue`
+// and awaits `log.append` (fsync) BEFORE pushing to in-memory `events` and
+// broadcasting. A failed fsync therefore never reaches subscribers and never
+// claims a seq — `nextSeq` is only advanced after a successful write. This is
+// stricter than chat strictly needs but matches the testing-standards "fail
+// loudly" rule and prevents lost-seq corruption on crash + resume (M6).
 
 import type { EventLog } from "./event-log.js";
 import type {
@@ -44,6 +44,7 @@ export class Session {
   private participants = new Map<string, ParticipantInternal>();
   private subscribers = new Set<Subscriber>();
   private log: EventLog;
+  private writeQueue: Promise<unknown> = Promise.resolve();
 
   constructor(opts: SessionOptions) {
     this.sessionId = opts.sessionId;
@@ -99,25 +100,39 @@ export class Session {
   // === events ===
 
   async appendAndBroadcast(body: PersistentEventBody): Promise<PersistentEvent> {
-    const seq = this.nextSeq++;
-    const ts = Date.now();
-    const event = { ...body, seq, ts } as PersistentEvent;
-    this.events.push(event);
-    this.broadcast(event);
-    await this.log.append(event);
-    return event;
+    const task = this.writeQueue.then(async () => {
+      const seq = this.nextSeq;
+      const ts = Date.now();
+      const event = { ...body, seq, ts } as PersistentEvent;
+      await this.log.append(event); // durability barrier — propagates errors
+      this.nextSeq++;                // only advance after successful fsync
+      this.events.push(event);
+      this.broadcast(event);
+      return event;
+    });
+    // Don't poison the queue on a single failure — give the next call a chance.
+    this.writeQueue = task.catch(() => {});
+    return task;
   }
 
   broadcastEphemeral(event: EphemeralEvent): void {
     this.broadcast(event);
   }
 
+  // Await all in-flight writes. Required at shutdown so the EventLog isn't
+  // closed while a participant_left (or any pending) write is still queued.
+  async drain(): Promise<void> {
+    await this.writeQueue;
+  }
+
   private broadcast(event: Event): void {
     for (const sub of this.subscribers) {
       try {
         sub.send(event);
-      } catch {
-        // Closed/broken subscribers are tolerated; cleanup occurs on the WS close handler.
+      } catch (e) {
+        // Closed connections are expected (cleanup happens on the WS close handler);
+        // anything else is a real bug worth surfacing instead of silently swallowing.
+        console.warn("openhuddle: subscriber.send threw:", e);
       }
     }
   }
@@ -128,6 +143,8 @@ export class Session {
   }
 
   headSeq(): number {
-    return this.nextSeq - 1;
+    // Clamp to 0 so consumers never see -1 on a fresh session — the wire field
+    // is "the highest seq the client should expect"; -1 leaks into off-by-one logic.
+    return Math.max(this.nextSeq - 1, 0);
   }
 }

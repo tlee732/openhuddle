@@ -74,7 +74,7 @@ test("session #8: participant join/leave updates state", async () => {
   }
 });
 
-test("session #9: broadcast reaches all open subscribers", async () => {
+test("session #9: broadcast reaches all open subscribers with identical payloads", async () => {
   const h = await makeSession();
   try {
     const r1 = recorder();
@@ -82,7 +82,7 @@ test("session #9: broadcast reaches all open subscribers", async () => {
     h.session.addParticipant("c1", "alice", r1.sub);
     h.session.addParticipant("c2", "bob", r2.sub);
 
-    await h.session.appendAndBroadcast({
+    const appended = await h.session.appendAndBroadcast({
       type: "human_message",
       connection_id: "c1",
       nickname: "alice",
@@ -91,14 +91,21 @@ test("session #9: broadcast reaches all open subscribers", async () => {
 
     assert.equal(r1.events.length, 1);
     assert.equal(r2.events.length, 1);
-    assert.equal((r1.events[0] as { type: string }).type, "human_message");
-    assert.equal((r2.events[0] as { type: string }).type, "human_message");
+    // Stronger: pin content/nickname/seq are identical across subscribers — catches
+    // "broadcast wrong event to subscriber 2" and "seq leaked between subscribers" bugs.
+    assert.deepStrictEqual(r1.events[0], r2.events[0], "all subscribers must see the same event");
+    assert.deepStrictEqual(r1.events[0], appended, "broadcast payload must equal returned event");
+    const ev = r1.events[0] as { type: string; seq: number; content: string; nickname: string };
+    assert.equal(ev.type, "human_message");
+    assert.equal(ev.seq, 0, "first append in this test harness — no session_created appended");
+    assert.equal(ev.content, "hi");
+    assert.equal(ev.nickname, "alice");
   } finally {
     await h.cleanup();
   }
 });
 
-test("session #10: broadcast skips closed/throwing connections without error", async () => {
+test("session #10: broadcast tolerates throwing subscribers without error or auto-removal", async () => {
   const h = await makeSession();
   try {
     const r1 = recorder();
@@ -114,7 +121,16 @@ test("session #10: broadcast skips closed/throwing connections without error", a
       content: "hi",
     });
 
-    assert.equal(r1.events.length, 1);
+    assert.equal(r1.events.length, 1, "healthy subscriber still gets the event");
+    // Pin the tolerate contract: a throwing subscriber is NOT auto-removed.
+    // Cleanup is the WS close handler's job; auto-removing here would mask connection
+    // state bugs (see ws.ts close handler for the right place to remove).
+    assert.equal(h.session.hasNickname("alice"), true, "broken subscriber's participant must remain");
+    assert.equal(
+      h.session.snapshotParticipants().length,
+      2,
+      "both participants still present after throw",
+    );
   } finally {
     await h.cleanup();
   }

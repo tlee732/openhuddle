@@ -62,7 +62,7 @@ test("event-log #3: malformed line surfaces error (no silent skip)", async () =>
   }
 });
 
-test("event-log #4: concurrent appends preserve every event (no loss)", async () => {
+test("event-log #4: concurrent appends preserve every event without byte-interleave", async () => {
   const dir = tempDir();
   try {
     const log = new EventLog(join(dir.path, "events.jsonl"));
@@ -79,9 +79,21 @@ test("event-log #4: concurrent appends preserve every event (no loss)", async ()
     await Promise.all(events.map((e) => log.append(e)));
     await log.close();
 
+    // Stronger: assert raw on-disk parseability before sorting. Byte-interleave of
+    // two concurrent appendFile calls would produce malformed JSON lines that
+    // readAll would throw on, so this catches that failure mode directly.
     const read = await new EventLog(join(dir.path, "events.jsonl")).readAll();
-    const seqs = read.map((e) => e.seq).sort((x, y) => x - y);
-    assert.deepStrictEqual(seqs, Array.from({ length: N }, (_, i) => i));
+    assert.equal(read.length, N, "every event should appear exactly once on disk");
+    // Each seq covered, content matches its seq (catches "wrong event written for this seq")
+    const bySeq = new Map(read.map((e) => [e.seq, e] as const));
+    for (let i = 0; i < N; i++) {
+      const ev = bySeq.get(i);
+      assert.ok(ev, `seq ${i} missing on disk`);
+      assert.equal(ev.type, "human_message");
+      if (ev.type === "human_message") {
+        assert.equal(ev.content, `msg-${i}`, `seq ${i} on disk has wrong content`);
+      }
+    }
   } finally {
     dir.cleanup();
   }
