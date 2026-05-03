@@ -15,7 +15,7 @@
     "build": "tsc",
     "build:web": "cd web && npm install --silent && npm run build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json && cd web && tsc --noEmit",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts tests/*.test.tsx"
   },
   "engines": {
     "node": ">=22"
@@ -36,7 +36,11 @@
   ],
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/react": "^18.3.28",
+    "@types/react-dom": "^18.3.7",
     "@types/ws": "^8.5.10",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0"
   },

@@ -6,6 +6,7 @@
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "noEmit": true,
+    "jsx": "react-jsx",
     // DOM lib is needed because tests/session-reducer.test.ts imports the web
     // client's reducer, which transitively pulls in WebSocket usage. This
     // makes the test config strictly more permissive about DOM types than the
@@ -21,6 +22,7 @@
     "src/**/*",
     "tests/**/*",
     "web/src/hooks/sessionReducer.ts",
-    "web/src/lib/renderableEvents.ts"
+    "web/src/lib/renderableEvents.ts",
+    "web/src/lib/toolDisplay.ts"
   ]
 }

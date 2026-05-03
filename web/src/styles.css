@@ -287,6 +287,98 @@ body {
   font-size: 0.85em;
 }
 .message.system.error { color: #c33; }
+
+/* Tool use chips inline within an agent message bubble. Sit between text
+   blocks to mirror Claude's content_blocks order. */
+.message.agent .content .text-block { white-space: pre-wrap; }
+.message.agent .content .text-block + .tool-use-chip,
+.message.agent .content .tool-use-chip + .text-block,
+.message.agent .content .tool-use-chip + .tool-use-chip {
+  margin-left: 0.4rem;
+}
+.tool-use-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  background: rgba(122, 92, 255, 0.10);
+  border: 1px solid rgba(122, 92, 255, 0.25);
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  color: #5a3fc4;
+  vertical-align: baseline;
+}
+.tool-use-chip .tool-name { font-weight: 600; }
+.tool-use-chip .tool-arg { color: #6a5aaa; word-break: break-all; }
+
+/* Tool result rows live as their own indented sub-row beneath the parent
+   agent message. Native <details>/<summary> for the expand affordance. */
+.tool-result {
+  margin: 0.1rem 0 0.1rem 2.2rem;
+  font-size: 0.82rem;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  color: #555;
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+.tool-result.error { color: #c33; }
+.tool-result .arrow { color: #aaa; flex-shrink: 0; }
+.tool-result .tool-name { font-weight: 600; flex-shrink: 0; }
+.tool-result .tool-result-body,
+.tool-result .tool-result-preview {
+  color: #666;
+  white-space: pre-wrap;
+  flex: 1;
+  word-break: break-word;
+}
+.tool-result.error .tool-result-body,
+.tool-result.error .tool-result-preview,
+.tool-result.error .tool-result-full { color: #c33; }
+.tool-result .tool-result-meta {
+  color: #aaa;
+  font-style: italic;
+  flex-shrink: 0;
+  font-size: 0.75rem;
+}
+details.tool-result { display: block; cursor: pointer; }
+details.tool-result > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  list-style: none;
+  cursor: pointer;
+}
+details.tool-result > summary::-webkit-details-marker { display: none; }
+details.tool-result[open] > summary .tool-result-preview { display: none; }
+details.tool-result .tool-result-full {
+  margin: 0.4rem 0 0.4rem 1rem;
+  padding: 0.5rem 0.7rem;
+  background: #f7f7f7;
+  border-radius: 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.78rem;
+  color: #333;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+/* Continuation lines (failure / cancel) — small indented row that visually
+   attaches to the prior agent bubble without its own card chrome. */
+.message.continuation {
+  margin: 0.05rem 0 0.05rem 2.2rem;
+  font-size: 0.82rem;
+  color: #888;
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+.message.continuation .arrow { color: #aaa; flex-shrink: 0; }
+.message.continuation.error { color: #c33; }
+.message.continuation.cancelled { color: #888; font-style: italic; }
+
 .message.agent .cursor {
   display: inline-block;
   width: 0.5em;
