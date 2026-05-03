@@ -73,7 +73,8 @@ Active development. Milestone progress:
 - [x] **M1b** — React + Vite web client (chat + join + connection status)
 - [x] **M1c** — Typing indicators + presence sidebar
 - [x] **M2** — `@claude` integration via the Claude Agent SDK
-- [ ] **M3** — Tools (Read/Glob/Grep + artifact Edit/Write) gated by PreToolUse hooks
+- [x] **M3** — Tools (Read/Glob/Grep + artifact Edit/Write) gated by PreToolUse hooks (server-side)
+- [ ] **M3.5** — Web UI for tool calls + artifact panel
 - [ ] **M4** — Auto-tunnel via `cloudflared`
 - [ ] **M5** — Compaction (auto + manual)
 - [ ] **M6** — Resume from event log
