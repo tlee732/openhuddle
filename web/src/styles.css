@@ -135,14 +135,72 @@ body {
   font-style: italic;
   margin: 0;
 }
-.artifact-panel .artifact-body {
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
-  font-size: 0.78rem;
-  line-height: 1.45;
-  white-space: pre-wrap;
+.artifact-meta {
+  font-size: 0.72rem;
+  color: #888;
+  margin-bottom: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.artifact-body {
+  font-size: 0.85rem;
+  line-height: 1.5;
   word-break: break-word;
-  margin: 0;
   color: #333;
+  border: 1px solid transparent;
+  padding: 0.5rem 0.7rem;
+  border-radius: 4px;
+  transition: border-color 0.4s, background 0.4s;
+}
+.artifact-body.markdown h1 { font-size: 1.1rem; margin: 0.5rem 0 0.3rem; }
+.artifact-body.markdown h2 { font-size: 1rem; margin: 0.5rem 0 0.3rem; }
+.artifact-body.markdown h3 { font-size: 0.92rem; margin: 0.4rem 0 0.2rem; }
+.artifact-body.markdown p { margin: 0 0 0.6rem; }
+.artifact-body.markdown ul,
+.artifact-body.markdown ol { margin: 0 0 0.6rem; padding-left: 1.4rem; }
+.artifact-body.markdown li { margin: 0.1rem 0; }
+.artifact-body.markdown code {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  font-size: 0.85em;
+  background: #f0f0f0;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+.artifact-body.markdown pre {
+  background: #f0f0f0;
+  padding: 0.5rem 0.7rem;
+  border-radius: 4px;
+  overflow-x: auto;
+  font-size: 0.78rem;
+}
+.artifact-body.markdown pre code { background: none; padding: 0; }
+.artifact-body.markdown a { color: #2b5fff; }
+.artifact-body.markdown blockquote {
+  border-left: 3px solid #ddd;
+  padding-left: 0.7rem;
+  color: #666;
+  margin: 0 0 0.6rem;
+}
+
+/* Highlight pulse: re-mounted (key changes) on each artifact_updated, so the
+   animation restarts. Border + background flash for ~0.8s. */
+.artifact-body.pulse {
+  animation: artifact-flash 0.9s ease-out;
+}
+@keyframes artifact-flash {
+  0%   { border-color: #2b5fff; background: rgba(43, 95, 255, 0.08); }
+  100% { border-color: transparent; background: transparent; }
+}
+
+/* Unread dot on the Artifact tab when artifact updates while user is on
+   Participants tab. Sits to the right of the tab label. */
+.rail-tab .unread-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2b5fff;
+  margin-left: 0.4rem;
+  vertical-align: middle;
 }
 
 .presence {

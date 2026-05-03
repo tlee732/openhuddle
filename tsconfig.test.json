@@ -23,6 +23,7 @@
     "tests/**/*",
     "web/src/hooks/sessionReducer.ts",
     "web/src/lib/renderableEvents.ts",
-    "web/src/lib/toolDisplay.ts"
+    "web/src/lib/toolDisplay.ts",
+    "web/src/lib/renderMarkdown.ts"
   ]
 }

@@ -30,6 +30,13 @@ export interface SessionState {
   // this field. The full content (not patches) is intentional — keeps the
   // reducer state idempotent under replay.
   artifactContent: string | null;
+  // Timestamp + seq of the most recent artifact_updated. Used by the artifact
+  // panel for "Updated 3:42pm" subtitle and by RightRail for the unread badge.
+  // Both null until the first event fires. Tracked alongside `artifactContent`
+  // (rather than embedded as `{content, ts, seq} | null`) to avoid breaking
+  // existing consumers that read `artifactContent` directly.
+  artifactUpdatedAt: number | null;
+  artifactSeq: number | null;
 }
 
 export type SessionAction =
@@ -54,6 +61,8 @@ export const initialSessionState: SessionState = {
   typingByConnId: {},
   agentTasks: {},
   artifactContent: null,
+  artifactUpdatedAt: null,
+  artifactSeq: null,
 };
 
 const COMPOSER_ERROR_REASONS = new Set(["empty_message", "message_too_long"]);
@@ -199,18 +208,20 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       // derive auto-scroll from a renderable-event count.
       return { ...state, events: [...state.events, e], lastSeq: e.seq };
     case "artifact_updated":
-      // M3.5 trap: same as agent_tool_result above — appends to events.length
-      // while MessageItem returns null, so MessageList's auto-scroll fires
-      // for an event that has nothing to scroll to.
       // Replay-idempotent: applying the same artifact_updated event N times
       // produces the same final state. So a fresh joiner who replays all
       // historical artifact_updated events ends up with the same
-      // artifactContent as the host — no snapshot mechanism needed for M3.
+      // artifactContent / artifactUpdatedAt / artifactSeq as the host — no
+      // snapshot mechanism needed for M3. The renderableEvents helper
+      // excludes this event from auto-scroll (it renders to the artifact
+      // panel, not the transcript).
       return {
         ...state,
         events: [...state.events, e],
         lastSeq: e.seq,
         artifactContent: e.content,
+        artifactUpdatedAt: e.ts,
+        artifactSeq: e.seq,
       };
     default:
       return state;

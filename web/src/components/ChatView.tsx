@@ -17,6 +17,8 @@ interface Props {
   typingByConnId: Record<string, string>;
   agentTasks: Record<string, AgentTaskUiState>;
   artifactContent: string | null;
+  artifactUpdatedAt: number | null;
+  artifactSeq: number | null;
   onSendMessage: (content: string) => void;
   onTyping: (started: boolean) => void;
   onCancelAgentTask: (task_id: string) => void;
@@ -42,6 +44,8 @@ export function ChatView({
   typingByConnId,
   agentTasks,
   artifactContent,
+  artifactUpdatedAt,
+  artifactSeq,
   onSendMessage,
   onTyping,
   onCancelAgentTask,
@@ -78,6 +82,8 @@ export function ChatView({
           myConnectionId={myConnectionId}
           typingByConnId={typingByConnId}
           artifactContent={artifactContent}
+          artifactUpdatedAt={artifactUpdatedAt}
+          artifactSeq={artifactSeq}
         />
       </div>
     </div>

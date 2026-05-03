@@ -321,6 +321,25 @@ test("session-reducer (M3): agent_message_complete WITHOUT tool_use is terminal 
   assert.ok(!("t1" in state.agentTasks), "task must be dropped when content_blocks has no tool_use");
 });
 
+test("session-reducer (M3.5c): artifact_updated populates artifactUpdatedAt and artifactSeq from the event", () => {
+  let state: SessionState = initialSessionState;
+  assert.equal(state.artifactUpdatedAt, null);
+  assert.equal(state.artifactSeq, null);
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "artifact_updated", seq: 5, ts: 1700_000_000_000, content: "hello" },
+  });
+  assert.equal(state.artifactUpdatedAt, 1700_000_000_000);
+  assert.equal(state.artifactSeq, 5);
+  // A second update advances both fields.
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "artifact_updated", seq: 7, ts: 1700_000_120_000, content: "later" },
+  });
+  assert.equal(state.artifactUpdatedAt, 1700_000_120_000);
+  assert.equal(state.artifactSeq, 7);
+});
+
 test("session-reducer (M3 D): artifact_updated populates artifactContent and is replay-idempotent", () => {
   // First Edit: artifactContent goes from null to the new content.
   let state: SessionState = initialSessionState;
