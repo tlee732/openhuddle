@@ -45,6 +45,12 @@ export class Session {
   private subscribers = new Set<Subscriber>();
   private log: EventLog;
   private writeQueue: Promise<unknown> = Promise.resolve();
+  // Latest artifact content known server-side. null until the first Edit/Write
+  // succeeds. Tracked here so future compaction (M5) and resume (M6) can use
+  // it as the snapshot to drop replayed artifact_updated events without losing
+  // current state. Phase D doesn't have any consumers yet — replay correctness
+  // for M3 comes from broadcasting the artifact_updated events themselves.
+  private artifactContent: string | null = null;
 
   constructor(opts: SessionOptions) {
     this.sessionId = opts.sessionId;
@@ -107,12 +113,24 @@ export class Session {
       await this.log.append(event); // durability barrier — propagates errors
       this.nextSeq++;                // only advance after successful fsync
       this.events.push(event);
+      // Update derived snapshots BEFORE broadcasting so any subscriber that
+      // reads back via getArtifactContent() inside its send() callback sees
+      // the post-event state.
+      if (event.type === "artifact_updated") {
+        this.artifactContent = event.content;
+      }
       this.broadcast(event);
       return event;
     });
     // Don't poison the queue on a single failure — give the next call a chance.
     this.writeQueue = task.catch(() => {});
     return task;
+  }
+
+  // Latest artifact content, or null if no Edit/Write has succeeded yet.
+  // M5/M6 will read this when building post-compaction snapshots.
+  getArtifactContent(): string | null {
+    return this.artifactContent;
   }
 
   broadcastEphemeral(event: EphemeralEvent): void {

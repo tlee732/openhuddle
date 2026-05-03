@@ -153,6 +153,43 @@ test("session: events have monotonic seq starting at 0", async () => {
   }
 });
 
+test("session (M3 D): getArtifactContent starts null and tracks the latest artifact_updated", async () => {
+  const h = await makeSession();
+  try {
+    assert.equal(h.session.getArtifactContent(), null);
+    await h.session.appendAndBroadcast({ type: "artifact_updated", content: "first" });
+    assert.equal(h.session.getArtifactContent(), "first");
+    await h.session.appendAndBroadcast({ type: "artifact_updated", content: "second" });
+    assert.equal(h.session.getArtifactContent(), "second");
+    // Other event types do not touch the field.
+    await h.session.appendAndBroadcast({
+      type: "human_message", connection_id: "c1", nickname: "a", content: "noise",
+    });
+    assert.equal(h.session.getArtifactContent(), "second");
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test("session (M3 D): subscriber.send sees the post-event artifactContent (snapshot before broadcast)", async () => {
+  // The reducer order matters: artifact_updated must update Session state
+  // BEFORE notifying subscribers, so a subscriber can read getArtifactContent()
+  // synchronously and see the new value (not the previous one).
+  const h = await makeSession();
+  try {
+    const seen: (string | null)[] = [];
+    h.session.addParticipant("c-snap", "snap", {
+      send: () => {
+        seen.push(h.session.getArtifactContent());
+      },
+    });
+    await h.session.appendAndBroadcast({ type: "artifact_updated", content: "snapshot-test" });
+    assert.deepStrictEqual(seen, ["snapshot-test"]);
+  } finally {
+    await h.cleanup();
+  }
+});
+
 test("session: eventsFrom returns events with seq >= fromSeq", async () => {
   const h = await makeSession();
   try {

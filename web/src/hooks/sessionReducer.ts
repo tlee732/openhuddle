@@ -25,6 +25,11 @@ export interface SessionState {
   lastSeq: number;
   typingByConnId: Record<string, string>;
   agentTasks: Record<string, AgentTaskUiState>;
+  // Latest known artifact content. Updated on every `artifact_updated` event;
+  // null until the first Edit/Write fires. M3.5 wires the artifact panel to
+  // this field. The full content (not patches) is intentional — keeps the
+  // reducer state idempotent under replay.
+  artifactContent: string | null;
 }
 
 export type SessionAction =
@@ -48,6 +53,7 @@ export const initialSessionState: SessionState = {
   lastSeq: -1,
   typingByConnId: {},
   agentTasks: {},
+  artifactContent: null,
 };
 
 const COMPOSER_ERROR_REASONS = new Set(["empty_message", "message_too_long"]);
@@ -185,15 +191,27 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         lastSeq: e.seq,
       };
     case "agent_tool_result":
-    case "artifact_updated":
-      // M3 server-side; M3.5 will render these (tool indicator + artifact
-      // panel). Persisting to state.events keeps replay correct so that work
-      // doesn't have to backfill the missing history.
+      // M3 server-side; M3.5 will render this. Persisting to state.events
+      // keeps replay correct.
       // M3.5 trap: MessageList's auto-scroll fires on `events.length`, so
       // these will scroll the page even though MessageItem returns null.
       // Either render them (in which case the scroll is appropriate) or
       // derive auto-scroll from a renderable-event count.
       return { ...state, events: [...state.events, e], lastSeq: e.seq };
+    case "artifact_updated":
+      // M3.5 trap: same as agent_tool_result above — appends to events.length
+      // while MessageItem returns null, so MessageList's auto-scroll fires
+      // for an event that has nothing to scroll to.
+      // Replay-idempotent: applying the same artifact_updated event N times
+      // produces the same final state. So a fresh joiner who replays all
+      // historical artifact_updated events ends up with the same
+      // artifactContent as the host — no snapshot mechanism needed for M3.
+      return {
+        ...state,
+        events: [...state.events, e],
+        lastSeq: e.seq,
+        artifactContent: e.content,
+      };
     default:
       return state;
   }

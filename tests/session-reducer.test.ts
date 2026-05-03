@@ -321,6 +321,46 @@ test("session-reducer (M3): agent_message_complete WITHOUT tool_use is terminal 
   assert.ok(!("t1" in state.agentTasks), "task must be dropped when content_blocks has no tool_use");
 });
 
+test("session-reducer (M3 D): artifact_updated populates artifactContent and is replay-idempotent", () => {
+  // First Edit: artifactContent goes from null to the new content.
+  let state: SessionState = initialSessionState;
+  assert.equal(state.artifactContent, null);
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "artifact_updated", seq: 0, ts: 0, content: "# Draft\n\nfirst pass" },
+  });
+  assert.equal(state.artifactContent, "# Draft\n\nfirst pass");
+
+  // Second Edit: replaces.
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "artifact_updated", seq: 1, ts: 0, content: "# Draft\n\nrevised" },
+  });
+  assert.equal(state.artifactContent, "# Draft\n\nrevised");
+
+  // Replaying the same event sequence on a fresh state yields the same final
+  // content. This is what makes Phase D correct without a snapshot mechanism:
+  // a fresh joiner who replays all artifact_updated events ends up with the
+  // same artifactContent as the host.
+  let replay: SessionState = initialSessionState;
+  for (const ev of state.events) {
+    replay = sessionReducer(replay, { type: "event", event: ev });
+  }
+  assert.equal(replay.artifactContent, state.artifactContent);
+});
+
+test("session-reducer (M3 D): events list still grows on artifact_updated, in order, with the right contents (replay correctness)", () => {
+  let state: SessionState = initialSessionState;
+  const e0 = { type: "artifact_updated" as const, seq: 0, ts: 100, content: "x" };
+  const e1 = { type: "artifact_updated" as const, seq: 1, ts: 200, content: "y" };
+  state = sessionReducer(state, { type: "event", event: e0 });
+  state = sessionReducer(state, { type: "event", event: e1 });
+  assert.equal(state.events.length, 2);
+  assert.deepStrictEqual(state.events[0], e0);
+  assert.deepStrictEqual(state.events[1], e1);
+  assert.equal(state.lastSeq, 1);
+});
+
 test("session-reducer (M3): legacy agent_message_complete (no content_blocks) is terminal", () => {
   // Pre-M3 agent_message_complete events have no content_blocks. Treat them as
   // terminal (the old behavior) so old logs replay correctly.
