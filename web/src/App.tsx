@@ -5,7 +5,7 @@ import { tokenFromUrl } from "./lib/tokenFromUrl";
 
 export function App(): JSX.Element {
   const token = tokenFromUrl();
-  const { state, sendJoin, sendMessage } = useSession(token);
+  const { state, sendJoin, sendMessage, sendTyping } = useSession(token);
 
   if (!token) {
     return (
@@ -34,7 +34,10 @@ export function App(): JSX.Element {
       composerError={state.composerError}
       status={state.status}
       myNickname={state.myNickname}
+      myConnectionId={state.myConnectionId}
+      typingByConnId={state.typingByConnId}
       onSendMessage={sendMessage}
+      onTyping={sendTyping}
     />
   );
 }

@@ -2,6 +2,8 @@ import type { Participant, PersistentEvent } from "../types";
 import { ConnectionStatus } from "./ConnectionStatus";
 import { MessageList } from "./MessageList";
 import { MessageComposer } from "./MessageComposer";
+import { TypingIndicator } from "./TypingIndicator";
+import { PresenceSidebar } from "./PresenceSidebar";
 
 interface Props {
   events: PersistentEvent[];
@@ -9,7 +11,10 @@ interface Props {
   composerError: string | null;
   status: string;
   myNickname: string | null;
+  myConnectionId: string | null;
+  typingByConnId: Record<string, string>;
   onSendMessage: (content: string) => void;
+  onTyping: (started: boolean) => void;
 }
 
 export function ChatView({
@@ -18,8 +23,12 @@ export function ChatView({
   composerError,
   status,
   myNickname,
+  myConnectionId,
+  typingByConnId,
   onSendMessage,
+  onTyping,
 }: Props): JSX.Element {
+  const typingNicknames = Object.values(typingByConnId);
   return (
     <div className="chat-view">
       <header>
@@ -27,13 +36,20 @@ export function ChatView({
           <h1>openhuddle</h1>
           {myNickname && <span className="me">you: {myNickname}</span>}
         </div>
-        <div className="header-right">
-          <span className="participant-count">{participants.length} online</span>
-          <ConnectionStatus status={status} />
-        </div>
+        <ConnectionStatus status={status} />
       </header>
-      <MessageList events={events} />
-      <MessageComposer onSend={onSendMessage} error={composerError} />
+      <div className="chat-body">
+        <main className="chat-main">
+          <MessageList events={events} />
+          <TypingIndicator nicknames={typingNicknames} />
+          <MessageComposer onSend={onSendMessage} onTyping={onTyping} error={composerError} />
+        </main>
+        <PresenceSidebar
+          participants={participants}
+          myConnectionId={myConnectionId}
+          typingByConnId={typingByConnId}
+        />
+      </div>
     </div>
   );
 }

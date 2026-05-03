@@ -49,7 +49,7 @@ body {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  max-width: 760px;
+  max-width: 960px;
   margin: 0 auto;
   background: white;
   border-left: 1px solid #eee;
@@ -69,15 +69,89 @@ body {
   font-size: 1rem;
   font-weight: 700;
 }
-.header-left, .header-right { display: flex; align-items: center; gap: 0.75rem; }
+.header-left { display: flex; align-items: center; gap: 0.75rem; }
 .me {
   font-size: 0.8rem;
   color: #888;
   font-weight: 500;
 }
-.participant-count {
-  font-size: 0.8rem;
-  color: #555;
+
+.chat-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.chat-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.presence {
+  width: 200px;
+  border-left: 1px solid #eee;
+  padding: 1rem 1rem;
+  background: #fafafa;
+  overflow-y: auto;
+}
+.presence h2 {
+  margin: 0 0 0.6rem;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #888;
+  font-weight: 600;
+}
+.presence ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.presence li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+.presence li .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #59c95f;
+  flex-shrink: 0;
+}
+.presence li .dot.typing { background: #2b5fff; animation: pulse 1.2s infinite; }
+.presence li .nickname { flex: 1; word-break: break-word; }
+.presence li.me .nickname { font-weight: 600; }
+.presence li .tag {
+  font-size: 0.7rem;
+  color: #888;
+  background: #eee;
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+.presence li .typing-tag { background: #e0e8ff; color: #2b5fff; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.typing-indicator {
+  padding: 0 1.5rem 0.25rem;
+  font-size: 0.82rem;
+  color: #888;
+  font-style: italic;
+  min-height: 1.2em;
+}
+.typing-indicator.placeholder { color: transparent; }
+
+@media (max-width: 640px) {
+  .presence { display: none; }
 }
 .connection-status {
   font-size: 0.8rem;

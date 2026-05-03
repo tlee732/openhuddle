@@ -1,5 +1,4 @@
 // React hook owning the WS client lifecycle and reducing events into UI state.
-// M1c will extend this to track typing indicators; M1d will add reconnect polish.
 
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { createWSClient, type WSClient, type WSStatus } from "../lib/wsClient";
@@ -16,6 +15,8 @@ interface SessionState {
   composerError: string | null;
   replayComplete: boolean;
   lastSeq: number;
+  // connection_id -> nickname for everyone currently typing (excluding self).
+  typingByConnId: Record<string, string>;
 }
 
 type Action =
@@ -35,16 +36,23 @@ const initial: SessionState = {
   composerError: null,
   replayComplete: false,
   lastSeq: -1,
+  typingByConnId: {},
 };
 
 const COMPOSER_ERROR_REASONS = new Set(["empty_message", "message_too_long"]);
+
+function omitKey<T extends Record<string, unknown>>(obj: T, key: string): T {
+  if (!(key in obj)) return obj;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { [key]: _removed, ...rest } = obj;
+  return rest as T;
+}
 
 function reducer(state: SessionState, action: Action): SessionState {
   if (action.type === "status") return { ...state, status: action.status };
   if (action.type === "join_attempt") return { ...state, joinError: null, myNickname: action.nickname };
   if (action.type === "clear_composer_error") return { ...state, composerError: null };
 
-  // event
   const e = action.event;
   switch (e.type) {
     case "joined":
@@ -76,11 +84,17 @@ function reducer(state: SessionState, action: Action): SessionState {
         ...state,
         events: [...state.events, e],
         participants: state.participants.filter((p) => p.connection_id !== e.connection_id),
+        typingByConnId: omitKey(state.typingByConnId, e.connection_id),
         lastSeq: e.seq,
       };
-    case "typing":
-      // M1c
-      return state;
+    case "typing": {
+      // Exclude self — we shouldn't render "you are typing" to the typer.
+      if (e.connection_id === state.myConnectionId) return state;
+      if (e.started) {
+        return { ...state, typingByConnId: { ...state.typingByConnId, [e.connection_id]: e.nickname } };
+      }
+      return { ...state, typingByConnId: omitKey(state.typingByConnId, e.connection_id) };
+    }
     default:
       return state;
   }
@@ -95,6 +109,7 @@ export interface UseSessionResult {
   state: SessionState;
   sendJoin: (nickname: string) => void;
   sendMessage: (content: string) => void;
+  sendTyping: (started: boolean) => void;
 }
 
 export function useSession(token: string | null): UseSessionResult {
@@ -127,5 +142,9 @@ export function useSession(token: string | null): UseSessionResult {
     clientRef.current?.send({ cmd: "send_message", content });
   }, []);
 
-  return { state, sendJoin, sendMessage };
+  const sendTyping = useCallback((started: boolean): void => {
+    clientRef.current?.send({ cmd: "typing", started });
+  }, []);
+
+  return { state, sendJoin, sendMessage, sendTyping };
 }

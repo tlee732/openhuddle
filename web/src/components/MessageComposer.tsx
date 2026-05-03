@@ -1,9 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 interface Props {
   onSend: (content: string) => void;
+  onTyping: (started: boolean) => void;
   error: string | null;
 }
+
+const TYPING_IDLE_MS = 2000;
 
 function describeError(reason: string): string {
   switch (reason) {
@@ -13,17 +16,60 @@ function describeError(reason: string): string {
   }
 }
 
-export function MessageComposer({ onSend, error }: Props): JSX.Element {
+export function MessageComposer({ onSend, onTyping, error }: Props): JSX.Element {
   const [content, setContent] = useState("");
-  const trimmed = content.trim();
-  const canSend = trimmed.length > 0;
+  const isTypingRef = useRef(false);
+  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const setTypingState = useCallback((started: boolean): void => {
+    if (isTypingRef.current === started) return;
+    isTypingRef.current = started;
+    onTyping(started);
+  }, [onTyping]);
+
+  const clearIdleTimer = (): void => {
+    if (idleTimerRef.current !== null) {
+      clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = null;
+    }
+  };
+
+  const handleChange = (newContent: string): void => {
+    setContent(newContent);
+    if (newContent.trim().length === 0) {
+      setTypingState(false);
+      clearIdleTimer();
+      return;
+    }
+    setTypingState(true);
+    clearIdleTimer();
+    idleTimerRef.current = setTimeout(() => {
+      setTypingState(false);
+      idleTimerRef.current = null;
+    }, TYPING_IDLE_MS);
+  };
 
   const handleSubmit = (e: FormEvent): void => {
     e.preventDefault();
-    if (!canSend) return;
+    if (content.trim().length === 0) return;
     onSend(content);
     setContent("");
+    setTypingState(false);
+    clearIdleTimer();
   };
+
+  // Stop "typing" when the composer unmounts (e.g., disconnect).
+  useEffect(() => {
+    return (): void => {
+      clearIdleTimer();
+      if (isTypingRef.current) {
+        isTypingRef.current = false;
+        onTyping(false);
+      }
+    };
+  }, [onTyping]);
+
+  const canSend = content.trim().length > 0;
 
   return (
     <form className="composer" onSubmit={handleSubmit}>
@@ -33,7 +79,7 @@ export function MessageComposer({ onSend, error }: Props): JSX.Element {
           type="text"
           placeholder="Type a message…"
           value={content}
-          onChange={(e) => setContent(e.target.value)}
+          onChange={(e) => handleChange(e.target.value)}
         />
         <button type="submit" disabled={!canSend}>Send</button>
       </div>
