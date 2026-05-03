@@ -54,9 +54,43 @@ export type AgentTaskStarted = PersistentEventBase & {
   task_id: string;
 };
 
+// Content blocks mirror the Anthropic SDK's structured message shape so a
+// transcript with tool calls round-trips correctly into the next API request.
+// `content` (text-only flatten) is kept alongside `content_blocks` so old logs
+// without the structured form still load and so UIs can render text quickly.
+export type ContentBlockText = { type: "text"; text: string };
+export type ContentBlockToolUse = {
+  type: "tool_use";
+  id: string;
+  name: string;
+  input: Record<string, unknown>;
+};
+export type ContentBlockToolResult = {
+  type: "tool_result";
+  tool_use_id: string;
+  content: string;
+  is_error?: boolean;
+};
+export type ContentBlock = ContentBlockText | ContentBlockToolUse | ContentBlockToolResult;
+
 export type AgentMessageComplete = PersistentEventBase & {
   type: "agent_message_complete";
   task_id: string;
+  content: string;
+  content_blocks?: ContentBlock[];
+};
+
+export type AgentToolResult = PersistentEventBase & {
+  type: "agent_tool_result";
+  task_id: string;
+  tool_use_id: string;
+  tool_name: string;
+  is_error: boolean;
+  content: string;
+};
+
+export type ArtifactUpdated = PersistentEventBase & {
+  type: "artifact_updated";
   content: string;
 };
 
@@ -81,6 +115,8 @@ export type PersistentEvent =
   | AgentTaskQueued
   | AgentTaskStarted
   | AgentMessageComplete
+  | AgentToolResult
+  | ArtifactUpdated
   | AgentTaskFailed
   | AgentTaskCancelled;
 

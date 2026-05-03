@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    // DOM lib is needed because tests/session-reducer.test.ts imports the web
+    // client's reducer, which transitively pulls in WebSocket usage. This
+    // makes the test config strictly more permissive about DOM types than the
+    // base tsconfig — a server file accidentally using `WebSocket` or
+    // `localStorage` would slip through here. The base `tsc --noEmit` (run
+    // first by the typecheck script, lib: ["ES2022"] only) catches that
+    // class of bug before this config runs, so the asymmetry is safe in
+    // practice. If we ever stop running the base typecheck first, split this
+    // into two configs.
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": ["src/**/*", "tests/**/*", "web/src/hooks/sessionReducer.ts"]
+}

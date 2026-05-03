@@ -91,13 +91,13 @@ test("session-reducer: participant_left for unknown connection is a no-op (idemp
 });
 
 test("session-reducer: typing event for self is ignored", () => {
-  let state = { ...initialSessionState, myConnectionId: "me" };
+  let state: SessionState = { ...initialSessionState, myConnectionId: "me" };
   state = typing(state, "me", "Alice", true);
   assert.deepStrictEqual(state.typingByConnId, {}, "self-typing should not appear in the indicator");
 });
 
 test("session-reducer: typing started/stopped toggles the entry", () => {
-  let state = { ...initialSessionState, myConnectionId: "other" };
+  let state: SessionState = { ...initialSessionState, myConnectionId: "other" };
   state = typing(state, "c1", "Alice", true);
   assert.equal(state.typingByConnId["c1"], "Alice");
   state = typing(state, "c1", "Alice", false);

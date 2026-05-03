@@ -14,7 +14,7 @@
     "dev:web": "cd web && npm run dev",
     "build": "tsc",
     "build:web": "cd web && npm install --silent && npm run build",
-    "typecheck": "tsc --noEmit && cd web && tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json && cd web && tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts"
   },
   "engines": {

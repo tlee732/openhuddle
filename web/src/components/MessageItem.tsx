@@ -55,5 +55,9 @@ export function MessageItem({ event }: Props): JSX.Element | null {
     case "agent_task_started":
       // Meta events surfaced via AgentTaskIndicator, not the transcript.
       return null;
+    case "agent_tool_result":
+    case "artifact_updated":
+      // M3 server-side; UI rendering ("Claude read X", artifact panel) lands in M3.5.
+      return null;
   }
 }

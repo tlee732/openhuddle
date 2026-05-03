@@ -159,6 +159,16 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         agentTasks: omitKey(state.agentTasks, e.task_id),
         lastSeq: e.seq,
       };
+    case "agent_tool_result":
+    case "artifact_updated":
+      // M3 server-side; M3.5 will render these (tool indicator + artifact
+      // panel). Persisting to state.events keeps replay correct so that work
+      // doesn't have to backfill the missing history.
+      // M3.5 trap: MessageList's auto-scroll fires on `events.length`, so
+      // these will scroll the page even though MessageItem returns null.
+      // Either render them (in which case the scroll is appropriate) or
+      // derive auto-scroll from a renderable-event count.
+      return { ...state, events: [...state.events, e], lastSeq: e.seq };
     default:
       return state;
   }
