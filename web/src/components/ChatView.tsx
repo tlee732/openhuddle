@@ -3,7 +3,7 @@ import { ConnectionStatus } from "./ConnectionStatus";
 import { MessageList } from "./MessageList";
 import { MessageComposer } from "./MessageComposer";
 import { TypingIndicator } from "./TypingIndicator";
-import { PresenceSidebar } from "./PresenceSidebar";
+import { RightRail } from "./RightRail";
 import type { AgentTaskUiState } from "../hooks/sessionReducer";
 
 interface Props {
@@ -16,6 +16,7 @@ interface Props {
   myConnectionId: string | null;
   typingByConnId: Record<string, string>;
   agentTasks: Record<string, AgentTaskUiState>;
+  artifactContent: string | null;
   onSendMessage: (content: string) => void;
   onTyping: (started: boolean) => void;
   onCancelAgentTask: (task_id: string) => void;
@@ -40,6 +41,7 @@ export function ChatView({
   myConnectionId,
   typingByConnId,
   agentTasks,
+  artifactContent,
   onSendMessage,
   onTyping,
   onCancelAgentTask,
@@ -71,10 +73,11 @@ export function ChatView({
           <TypingIndicator nicknames={typingNicknames} />
           <MessageComposer onSend={onSendMessage} onTyping={onTyping} error={composerError} />
         </main>
-        <PresenceSidebar
+        <RightRail
           participants={participants}
           myConnectionId={myConnectionId}
           typingByConnId={typingByConnId}
+          artifactContent={artifactContent}
         />
       </div>
     </div>

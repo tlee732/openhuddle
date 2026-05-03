@@ -45,6 +45,7 @@ export function App(): JSX.Element {
       myConnectionId={state.myConnectionId}
       typingByConnId={state.typingByConnId}
       agentTasks={state.agentTasks}
+      artifactContent={state.artifactContent}
       onSendMessage={sendMessage}
       onTyping={sendTyping}
       onCancelAgentTask={cancelAgentTask}

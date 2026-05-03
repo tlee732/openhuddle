@@ -7,9 +7,11 @@ interface Props {
 }
 
 export function PresenceSidebar({ participants, myConnectionId, typingByConnId }: Props): JSX.Element {
+  // Lives inside RightRail's tab body now (M3.5a). The outer <aside> is gone;
+  // the rail provides the chrome. Keep the .presence class so per-item styles
+  // still apply.
   return (
-    <aside className="presence">
-      <h2>Online · {participants.length}</h2>
+    <div className="presence">
       <ul>
         {participants.map((p) => {
           const isMe = p.connection_id === myConnectionId;
@@ -24,6 +26,6 @@ export function PresenceSidebar({ participants, myConnectionId, typingByConnId }
           );
         })}
       </ul>
-    </aside>
+    </div>
   );
 }
