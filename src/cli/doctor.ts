@@ -9,8 +9,8 @@ export async function doctorCommand(_args: string[]): Promise<number> {
   const nodeMajor = Number(process.versions.node.split(".")[0]);
   checks.push({
     name: "Node version",
-    ok: nodeMajor >= 20,
-    detail: `${process.versions.node}${nodeMajor >= 20 ? "" : " (need >= 20)"}`,
+    ok: nodeMajor >= 22,
+    detail: `${process.versions.node}${nodeMajor >= 22 ? "" : " (need >= 22 — M3 uses fs.glob)"}`,
   });
 
   const apiKey = process.env.ANTHROPIC_API_KEY;

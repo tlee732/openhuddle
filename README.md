@@ -8,7 +8,7 @@ openhuddle lets multiple humans share a single Claude session with the same cont
 
 ## Install (target — not yet published)
 
-Runtime: **Node 20+**.
+Runtime: **Node 22+** (uses `fs.glob`).
 
 ```bash
 npx openhuddle@latest start --workspace ./my-feature --artifact ./prd.md
