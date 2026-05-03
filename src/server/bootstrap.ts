@@ -1,4 +1,9 @@
 import { startHttpServer } from "./http.js";
+import { EventLog } from "./event-log.js";
+import { Session } from "./session.js";
+import { WSGateway } from "./ws.js";
+import { ensureSessionDir } from "../shared/data-dir.js";
+import { newSessionId, newSessionToken } from "../shared/ids.js";
 
 export interface BootstrapOptions {
   workspace: string;
@@ -7,22 +12,50 @@ export interface BootstrapOptions {
 }
 
 export async function bootstrap(opts: BootstrapOptions): Promise<void> {
-  const server = await startHttpServer(opts);
+  const sessionId = newSessionId();
+  const token = newSessionToken();
 
-  const localUrl = `http://localhost:${opts.port}/`;
+  const eventLogPath = await ensureSessionDir(sessionId);
+  const log = new EventLog(eventLogPath);
+  await log.open();
+
+  const session = new Session({
+    sessionId,
+    workspace: opts.workspace,
+    artifact: opts.artifact,
+    token,
+    log,
+  });
+  await session.appendSessionCreated();
+
+  const httpServer = await startHttpServer(opts);
+  // eslint-disable-next-line no-new -- gateway attaches via httpServer 'upgrade'; lifetime tied to server.
+  new WSGateway({ httpServer, session });
+
+  const localUrl = `http://localhost:${opts.port}/?token=${encodeURIComponent(token)}`;
   console.log("");
   console.log("openhuddle session started");
+  console.log(`  Session ID: ${sessionId}     (use with \`openhuddle resume\` once M6 lands)`);
   console.log(`  Workspace:  ${opts.workspace}`);
   console.log(`  Artifact:   ${opts.artifact}`);
-  console.log(`  Local:      ${localUrl}`);
-  console.log(`  Share:      (auto-tunnel not yet implemented — M4)`);
+  console.log(`  Local URL:  ${localUrl}`);
+  console.log(`  Share URL:  (auto-tunnel not yet implemented — M4)`);
   console.log("");
   console.log("Press Ctrl+C to stop.");
 
   await new Promise<void>((resolve) => {
-    const shutdown = (): void => {
+    let shuttingDown = false;
+    const shutdown = async (): Promise<void> => {
+      if (shuttingDown) return;
+      shuttingDown = true;
       console.log("\nshutting down...");
-      server.close(() => resolve());
+      httpServer.close();
+      try {
+        await log.close();
+      } catch (e) {
+        console.error("error closing event log:", e);
+      }
+      resolve();
     };
     process.on("SIGINT", shutdown);
     process.on("SIGTERM", shutdown);

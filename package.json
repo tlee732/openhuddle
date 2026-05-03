@@ -13,7 +13,7 @@
     "start": "tsx src/cli/index.ts start",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "node --test"
+    "test": "node --import tsx --test tests/*.test.ts"
   },
   "engines": {
     "node": ">=20"
@@ -34,8 +34,11 @@
   ],
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/ws": "^8.5.10",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0"
   },
-  "dependencies": {}
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
 }
