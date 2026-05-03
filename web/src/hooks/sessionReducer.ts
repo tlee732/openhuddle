@@ -4,6 +4,13 @@
 import type { Event, Participant, PersistentEvent } from "../types";
 import type { WSStatus } from "../lib/wsClient";
 
+export interface AgentTaskUiState {
+  status: "queued" | "running";
+  triggered_by_nickname: string;
+  triggered_by_seq: number;
+  partial: string;
+}
+
 export interface SessionState {
   status: WSStatus;
   joined: boolean;
@@ -13,17 +20,19 @@ export interface SessionState {
   participants: Participant[];
   joinError: string | null;
   composerError: string | null;
+  agentError: string | null;
   replayComplete: boolean;
   lastSeq: number;
-  // connection_id -> nickname for everyone currently typing (excluding self).
   typingByConnId: Record<string, string>;
+  agentTasks: Record<string, AgentTaskUiState>;
 }
 
 export type SessionAction =
   | { type: "status"; status: WSStatus }
   | { type: "event"; event: Event }
   | { type: "join_attempt"; nickname: string }
-  | { type: "clear_composer_error" };
+  | { type: "clear_composer_error" }
+  | { type: "clear_agent_error" };
 
 export const initialSessionState: SessionState = {
   status: "connecting",
@@ -34,12 +43,15 @@ export const initialSessionState: SessionState = {
   participants: [],
   joinError: null,
   composerError: null,
+  agentError: null,
   replayComplete: false,
   lastSeq: -1,
   typingByConnId: {},
+  agentTasks: {},
 };
 
 const COMPOSER_ERROR_REASONS = new Set(["empty_message", "message_too_long"]);
+const AGENT_ERROR_REASONS = new Set(["agent_rate_limited", "agent_disabled"]);
 
 function omitKey<T extends Record<string, unknown>>(obj: T, key: string): T {
   if (!(key in obj)) return obj;
@@ -52,6 +64,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
   if (action.type === "status") return { ...state, status: action.status };
   if (action.type === "join_attempt") return { ...state, joinError: null, myNickname: action.nickname };
   if (action.type === "clear_composer_error") return { ...state, composerError: null };
+  if (action.type === "clear_agent_error") return { ...state, agentError: null };
 
   const e = action.event;
   switch (e.type) {
@@ -68,15 +81,12 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
     case "error":
       if (!state.joined) return { ...state, joinError: e.reason };
       if (COMPOSER_ERROR_REASONS.has(e.reason)) return { ...state, composerError: e.reason };
+      if (AGENT_ERROR_REASONS.has(e.reason)) return { ...state, agentError: e.reason };
       return state;
     case "session_created":
     case "human_message":
       return { ...state, events: [...state.events, e], lastSeq: e.seq };
     case "participant_joined": {
-      // Idempotent: the server's `joined` snapshot + the replayed
-      // participant_joined events overlap for everyone currently online,
-      // so the same connection_id can arrive twice. Snapshot seeds the list;
-      // events are idempotent overlays.
       const exists = state.participants.some((p) => p.connection_id === e.connection_id);
       return {
         ...state,
@@ -96,13 +106,59 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         lastSeq: e.seq,
       };
     case "typing": {
-      // Exclude self — we shouldn't render "you are typing" to the typer.
       if (e.connection_id === state.myConnectionId) return state;
       if (e.started) {
         return { ...state, typingByConnId: { ...state.typingByConnId, [e.connection_id]: e.nickname } };
       }
       return { ...state, typingByConnId: omitKey(state.typingByConnId, e.connection_id) };
     }
+    case "agent_task_queued":
+      return {
+        ...state,
+        events: [...state.events, e],
+        agentTasks: {
+          ...state.agentTasks,
+          [e.task_id]: {
+            status: "queued",
+            triggered_by_nickname: e.triggered_by_nickname,
+            triggered_by_seq: e.triggered_by_seq,
+            partial: "",
+          },
+        },
+        lastSeq: e.seq,
+      };
+    case "agent_task_started": {
+      const task = state.agentTasks[e.task_id];
+      return {
+        ...state,
+        events: [...state.events, e],
+        agentTasks: task
+          ? { ...state.agentTasks, [e.task_id]: { ...task, status: "running" } }
+          : state.agentTasks,
+        lastSeq: e.seq,
+      };
+    }
+    case "agent_chunk": {
+      // Streaming deltas; only meaningful while the task is in-progress.
+      const task = state.agentTasks[e.task_id];
+      if (!task) return state;
+      return {
+        ...state,
+        agentTasks: {
+          ...state.agentTasks,
+          [e.task_id]: { ...task, partial: task.partial + e.delta },
+        },
+      };
+    }
+    case "agent_message_complete":
+    case "agent_task_failed":
+    case "agent_task_cancelled":
+      return {
+        ...state,
+        events: [...state.events, e],
+        agentTasks: omitKey(state.agentTasks, e.task_id),
+        lastSeq: e.seq,
+      };
     default:
       return state;
   }

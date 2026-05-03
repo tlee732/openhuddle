@@ -1,5 +1,35 @@
 export async function doctorCommand(_args: string[]): Promise<number> {
-  console.log("openhuddle doctor: not yet implemented (M7).");
-  console.log("Planned checks: Node version, cloudflared availability, ANTHROPIC_API_KEY presence.");
-  return 0;
+  console.log("openhuddle doctor");
+  console.log("");
+
+  const checks: { name: string; ok: boolean; detail: string }[] = [];
+
+  const nodeMajor = Number(process.versions.node.split(".")[0]);
+  checks.push({
+    name: "Node version",
+    ok: nodeMajor >= 20,
+    detail: `${process.versions.node}${nodeMajor >= 20 ? "" : " (need >= 20)"}`,
+  });
+
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  checks.push({
+    name: "ANTHROPIC_API_KEY",
+    ok: Boolean(apiKey),
+    detail: apiKey
+      ? `set (${apiKey.slice(0, 8)}…${apiKey.slice(-4)})`
+      : "not set — @claude will be disabled",
+  });
+
+  // M4 will add: cloudflared
+  // M7 will add: more checks (port available, web/dist present)
+
+  for (const check of checks) {
+    const status = check.ok ? "ok" : "warn";
+    console.log(`  [${status}] ${check.name}: ${check.detail}`);
+  }
+
+  const allOk = checks.every((c) => c.ok);
+  console.log("");
+  console.log(allOk ? "All checks passed." : "Some checks reported warnings — see above.");
+  return allOk ? 0 : 0; // doctor doesn't fail; warnings are advisory
 }

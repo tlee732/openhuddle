@@ -11,3 +11,7 @@ export function newConnectionId(): string {
 export function newSessionToken(): string {
   return randomBytes(32).toString("base64url");
 }
+
+export function newAgentTaskId(): string {
+  return randomBytes(8).toString("hex");
+}

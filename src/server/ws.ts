@@ -3,7 +3,7 @@
 // Protocol:
 //   - URL: ws://host:port/ws?token=<token>
 //   - First message must be { cmd: "join", nickname, last_seq? }
-//   - Subsequent: send_message, typing
+//   - Subsequent: send_message, typing, cancel_agent_task
 //
 // Token validation happens on upgrade (before handshake completes).
 // Nickname uniqueness enforced before joining; client retries with a new name.
@@ -13,24 +13,33 @@ import type { Duplex } from "node:stream";
 import { WebSocketServer, WebSocket, type RawData } from "ws";
 import type { Session, Subscriber } from "./session.js";
 import { isValidNickname, type Command } from "../protocol/commands.js";
-import type { DirectEvent, Event } from "../protocol/events.js";
-import { newConnectionId } from "../shared/ids.js";
+import type {
+  DirectEvent,
+  Event,
+  HumanMessage,
+} from "../protocol/events.js";
+import { newConnectionId, newAgentTaskId } from "../shared/ids.js";
+import type { AgentQueue } from "../agent/queue.js";
+import { detectAgentInvocation } from "../agent/detection.js";
+import { buildMessageHistory } from "../agent/messageHistory.js";
+
+export interface AgentService {
+  queue: AgentQueue;
+  systemPrompt: string;
+}
 
 export interface WSGatewayOptions {
   httpServer: Server;
   session: Session;
   path?: string;
+  agent?: AgentService;
 }
 
-// Per-connection state. Discriminated so non-join commands can rely on
-// `nickname` being present at the type level rather than via runtime null checks.
 type ConnState =
   | { phase: "pre_join" }
   | { phase: "joined"; nickname: string };
 
 function decodeRawMessage(raw: RawData): string {
-  // ws.RawData = Buffer | ArrayBuffer | Buffer[]. Buffer[].toString() joins
-  // with commas (invalid JSON), so handle each shape explicitly.
   if (Buffer.isBuffer(raw)) return raw.toString("utf8");
   if (Array.isArray(raw)) return Buffer.concat(raw).toString("utf8");
   return Buffer.from(raw).toString("utf8");
@@ -39,11 +48,6 @@ function decodeRawMessage(raw: RawData): string {
 export class WSGateway {
   private wss: WebSocketServer;
   private path: string;
-  // Tracks every active connection's "close handler finished" promise so that
-  // shutdown / test cleanup can wait for them before dropping the EventLog
-  // handle. Without this, `await client.close()` returns when the *client*'s WS
-  // is closed, but the server-side close handler (which writes participant_left)
-  // may still be pending — closing the log first produces EBADF and a lost event.
   private pendingCloses = new Set<Promise<void>>();
   private activeSockets = new Set<WebSocket>();
 
@@ -56,10 +60,6 @@ export class WSGateway {
     });
   }
 
-  // Wait for every active connection to finish closing (and its close handler
-  // to flush its participant_left write). Pass forceClose=true at server shutdown
-  // to actively close idle connections; tests typically close clients first and
-  // then call drain() with no force.
   async drain(opts: { forceClose?: boolean } = {}): Promise<void> {
     if (opts.forceClose) {
       for (const ws of this.activeSockets) {
@@ -76,8 +76,6 @@ export class WSGateway {
   private handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
     const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
     if (url.pathname !== this.path) {
-      // Surface a status to the client instead of silently destroying — symmetric
-      // with the auth-failure path below.
       socket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
       socket.destroy();
       return;
@@ -147,8 +145,6 @@ export class WSGateway {
                 nickname: p.nickname,
               });
             } catch (e) {
-              // Disk failure during shutdown leaves a ghost participant on other
-              // clients' sidebars — surface loudly so it's visible in logs.
               console.error(`openhuddle: failed to log participant_left for ${p.connection_id}:`, e);
             }
           }
@@ -183,8 +179,6 @@ export class WSGateway {
         sendDirect({ type: "error", reason: "nickname_taken" });
         return state;
       }
-      // Synchronous from here through replay_complete — no awaits — so no other
-      // appendAndBroadcast can interleave a new event into this client's replay.
       session.addParticipant(connection_id, trimmed, subscriber);
       const fromSeq = cmd.last_seq !== undefined ? cmd.last_seq + 1 : 0;
       sendDirect({
@@ -222,12 +216,27 @@ export class WSGateway {
         sendDirect({ type: "error", reason: "message_too_long" });
         return state;
       }
-      await session.appendAndBroadcast({
+      const human = await session.appendAndBroadcast({
         type: "human_message",
         connection_id,
         nickname: state.nickname,
         content: cmd.content,
-      });
+      }) as HumanMessage;
+
+      // Agent invocation: detect @claude / /ask, build context, enqueue.
+      if (this.opts.agent && detectAgentInvocation(cmd.content)) {
+        if (this.opts.agent.queue.isRateLimited()) {
+          sendDirect({ type: "error", reason: "agent_rate_limited" });
+        } else {
+          await this.opts.agent.queue.enqueue({
+            task_id: newAgentTaskId(),
+            triggered_by_seq: human.seq,
+            triggered_by_nickname: state.nickname,
+            system: this.opts.agent.systemPrompt,
+            messages: buildMessageHistory(session.eventsFrom(0)),
+          });
+        }
+      }
       return state;
     }
 
@@ -239,6 +248,21 @@ export class WSGateway {
         started: Boolean(cmd.started),
         ts: Date.now(),
       });
+      return state;
+    }
+
+    if (cmd.cmd === "cancel_agent_task") {
+      if (!this.opts.agent) {
+        sendDirect({ type: "error", reason: "agent_disabled" });
+        return state;
+      }
+      if (typeof cmd.task_id !== "string" || cmd.task_id.length === 0) {
+        sendDirect({ type: "error", reason: "invalid_task_id" });
+        return state;
+      }
+      this.opts.agent.queue.cancel(cmd.task_id, state.nickname);
+      // Result intentionally not echoed back; outcome is visible via the
+      // agent_task_cancelled event (or absence) in the broadcast stream.
       return state;
     }
 

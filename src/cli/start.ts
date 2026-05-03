@@ -5,6 +5,7 @@ interface StartOptions {
   workspace: string;
   artifact: string;
   port: number;
+  model?: string;
 }
 
 const HELP = `Usage: openhuddle start [options]
@@ -13,7 +14,11 @@ Options:
   --workspace, -w <dir>   Directory Claude can read from (default: cwd)
   --artifact, -a <path>   Markdown file Claude will co-author (default: openhuddle-<timestamp>.md)
   --port, -p <n>          Local server port (default: 8473)
+  --model, -m <id>        Anthropic model id (default: claude-sonnet-4-6)
   --help, -h              Show this help
+
+Environment:
+  ANTHROPIC_API_KEY       Required for @claude responses; otherwise the agent is disabled.
 `;
 
 function defaultArtifactName(): string {
@@ -25,6 +30,7 @@ function parseArgs(args: string[]): StartOptions {
   let workspace = process.cwd();
   let artifact = defaultArtifactName();
   let port = 8473;
+  let model: string | undefined;
 
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
@@ -39,6 +45,7 @@ function parseArgs(args: string[]): StartOptions {
     if (a === "--workspace" || a === "-w") workspace = next();
     else if (a === "--artifact" || a === "-a") artifact = next();
     else if (a === "--port" || a === "-p") port = Number(next());
+    else if (a === "--model" || a === "-m") model = next();
     else if (a === "--help" || a === "-h") {
       console.log(HELP);
       process.exit(0);
@@ -58,6 +65,7 @@ function parseArgs(args: string[]): StartOptions {
     workspace: resolve(workspace),
     artifact: resolve(workspace, artifact),
     port,
+    model,
   };
 }
 

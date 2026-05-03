@@ -159,3 +159,106 @@ test("session-reducer: human_message events accumulate in events[] with seq trac
   assert.equal(state.events.length, 1);
   assert.equal(state.lastSeq, 3);
 });
+
+// === agent event reducer tests ===
+
+test("session-reducer: agent_task_queued tracks the task in agentTasks", () => {
+  let state = initialSessionState;
+  state = sessionReducer(state, {
+    type: "event",
+    event: {
+      type: "agent_task_queued",
+      seq: 0, ts: 0,
+      task_id: "t1", kind: "response",
+      triggered_by_seq: -1, triggered_by_nickname: "alice",
+    },
+  });
+  assert.equal(state.agentTasks["t1"].status, "queued");
+  assert.equal(state.agentTasks["t1"].triggered_by_nickname, "alice");
+  assert.equal(state.agentTasks["t1"].partial, "");
+});
+
+test("session-reducer: agent_task_started flips status to running", () => {
+  let state = initialSessionState;
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "agent_task_queued", seq: 0, ts: 0, task_id: "t1", kind: "response", triggered_by_seq: 0, triggered_by_nickname: "alice" },
+  });
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "agent_task_started", seq: 1, ts: 0, task_id: "t1" },
+  });
+  assert.equal(state.agentTasks["t1"].status, "running");
+});
+
+test("session-reducer: agent_chunk accumulates partial content for the running task", () => {
+  let state = initialSessionState;
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "agent_task_queued", seq: 0, ts: 0, task_id: "t1", kind: "response", triggered_by_seq: 0, triggered_by_nickname: "alice" },
+  });
+  state = sessionReducer(state, { type: "event", event: { type: "agent_chunk", ts: 0, task_id: "t1", delta: "Hello" } });
+  state = sessionReducer(state, { type: "event", event: { type: "agent_chunk", ts: 0, task_id: "t1", delta: " world" } });
+  assert.equal(state.agentTasks["t1"].partial, "Hello world");
+});
+
+test("session-reducer: agent_chunk for unknown task_id is a no-op", () => {
+  let state = initialSessionState;
+  const before = state;
+  state = sessionReducer(state, { type: "event", event: { type: "agent_chunk", ts: 0, task_id: "unknown", delta: "x" } });
+  assert.deepStrictEqual(state, before);
+});
+
+test("session-reducer: agent_message_complete drops the in-progress task and appends to events", () => {
+  let state = initialSessionState;
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "agent_task_queued", seq: 0, ts: 0, task_id: "t1", kind: "response", triggered_by_seq: 0, triggered_by_nickname: "alice" },
+  });
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "agent_message_complete", seq: 1, ts: 0, task_id: "t1", content: "Final response" },
+  });
+  assert.ok(!("t1" in state.agentTasks), "completed task must drop from in-progress map");
+  const last = state.events[state.events.length - 1];
+  assert.equal((last as { type: string }).type, "agent_message_complete");
+});
+
+test("session-reducer: agent_task_failed drops the task and appends to events", () => {
+  let state = initialSessionState;
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "agent_task_queued", seq: 0, ts: 0, task_id: "t1", kind: "response", triggered_by_seq: 0, triggered_by_nickname: "alice" },
+  });
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "agent_task_failed", seq: 1, ts: 0, task_id: "t1", error: "api error" },
+  });
+  assert.ok(!("t1" in state.agentTasks));
+});
+
+test("session-reducer: agent_task_cancelled drops the task and appends to events", () => {
+  let state = initialSessionState;
+  state = sessionReducer(state, {
+    type: "event",
+    event: { type: "agent_task_queued", seq: 0, ts: 0, task_id: "t1", kind: "response", triggered_by_seq: 0, triggered_by_nickname: "alice" },
+  });
+  state = sessionReducer(state, { type: "event", event: { type: "agent_chunk", ts: 0, task_id: "t1", delta: "partial" } });
+  state = sessionReducer(state, {
+    type: "event",
+    event: {
+      type: "agent_task_cancelled",
+      seq: 1, ts: 0, task_id: "t1",
+      cancelled_by_nickname: "bob",
+      partial_content: "partial",
+    },
+  });
+  assert.ok(!("t1" in state.agentTasks));
+});
+
+test("session-reducer: agent_rate_limited error after join routes to agentError", () => {
+  let state = { ...initialSessionState, joined: true };
+  state = sessionReducer(state, { type: "event", event: { type: "error", reason: "agent_rate_limited" } });
+  assert.equal(state.agentError, "agent_rate_limited");
+  assert.equal(state.composerError, null);
+});

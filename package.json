@@ -41,6 +41,7 @@
     "typescript": "^5.6.0"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.92.0",
     "ws": "^8.18.0"
   }
 }

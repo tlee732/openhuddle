@@ -19,6 +19,8 @@ export interface UseSessionResult {
   sendJoin: (nickname: string) => void;
   sendMessage: (content: string) => void;
   sendTyping: (started: boolean) => void;
+  cancelAgentTask: (task_id: string) => void;
+  clearAgentError: () => void;
 }
 
 export function useSession(token: string | null): UseSessionResult {
@@ -55,5 +57,13 @@ export function useSession(token: string | null): UseSessionResult {
     clientRef.current?.send({ cmd: "typing", started });
   }, []);
 
-  return { state, sendJoin, sendMessage, sendTyping };
+  const cancelAgentTask = useCallback((task_id: string): void => {
+    clientRef.current?.send({ cmd: "cancel_agent_task", task_id });
+  }, []);
+
+  const clearAgentError = useCallback((): void => {
+    dispatch({ type: "clear_agent_error" });
+  }, []);
+
+  return { state, sendJoin, sendMessage, sendTyping, cancelAgentTask, clearAgentError };
 }
