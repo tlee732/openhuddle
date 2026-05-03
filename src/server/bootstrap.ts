@@ -8,6 +8,7 @@ import { newSessionId, newSessionToken } from "../shared/ids.js";
 import { AgentRuntime, createAnthropicClient } from "../agent/runtime.js";
 import { AgentQueue } from "../agent/queue.js";
 import { buildSystemPrompt } from "../agent/system-prompt.js";
+import { createToolExecutor, TOOL_DEFINITIONS } from "../agent/tools.js";
 import { looksLikePlaceholderApiKey } from "../shared/api-key.js";
 
 export interface BootstrapOptions {
@@ -39,9 +40,18 @@ export async function bootstrap(opts: BootstrapOptions): Promise<void> {
   let agent: AgentService | undefined;
   if (apiKey && !apiKeyIsPlaceholder) {
     const sdk = new Anthropic({ apiKey });
+    const toolExecutor = createToolExecutor({
+      workspace: opts.workspace,
+      artifact: opts.artifact,
+      onArtifactUpdated: async (content) => {
+        await session.appendAndBroadcast({ type: "artifact_updated", content });
+      },
+    });
     const runtime = new AgentRuntime({
       client: createAnthropicClient(sdk),
       model: opts.model,
+      tools: TOOL_DEFINITIONS,
+      toolExecutor,
     });
     const queue = new AgentQueue(session, runtime);
     agent = {
