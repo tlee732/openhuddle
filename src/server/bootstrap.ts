@@ -8,6 +8,7 @@ import { newSessionId, newSessionToken } from "../shared/ids.js";
 import { AgentRuntime, createAnthropicClient } from "../agent/runtime.js";
 import { AgentQueue } from "../agent/queue.js";
 import { buildSystemPrompt } from "../agent/system-prompt.js";
+import { looksLikePlaceholderApiKey } from "../shared/api-key.js";
 
 export interface BootstrapOptions {
   workspace: string;
@@ -34,8 +35,9 @@ export async function bootstrap(opts: BootstrapOptions): Promise<void> {
   await session.appendSessionCreated();
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKeyIsPlaceholder = apiKey ? looksLikePlaceholderApiKey(apiKey) : false;
   let agent: AgentService | undefined;
-  if (apiKey) {
+  if (apiKey && !apiKeyIsPlaceholder) {
     const sdk = new Anthropic({ apiKey });
     const runtime = new AgentRuntime({
       client: createAnthropicClient(sdk),
@@ -64,6 +66,8 @@ export async function bootstrap(opts: BootstrapOptions): Promise<void> {
   console.log(`  Share URL:  (auto-tunnel not yet implemented — M4)`);
   if (agent) {
     console.log(`  Agent:      enabled (${opts.model ?? "claude-sonnet-4-6"})`);
+  } else if (apiKeyIsPlaceholder) {
+    console.log(`  Agent:      DISABLED — ANTHROPIC_API_KEY looks like a placeholder. Run \`openhuddle doctor\` for details.`);
   } else {
     console.log(`  Agent:      DISABLED — set ANTHROPIC_API_KEY to enable @claude`);
   }
