@@ -17,7 +17,7 @@ export async function doctorCommand(_args: string[]): Promise<number> {
     ok: Boolean(apiKey),
     detail: apiKey
       ? `set (${apiKey.slice(0, 8)}…${apiKey.slice(-4)})`
-      : "not set — @claude will be disabled",
+      : "not set — @claude will be disabled. Drop it in `.env` next to package.json, or `export` it in your shell.",
   });
 
   // M4 will add: cloudflared

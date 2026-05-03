@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+import { loadEnvFile } from "../shared/env.js";
+// Load .env from cwd BEFORE any subcommand reads process.env. Real env vars
+// (set in the shell) win over file values; missing file is a no-op.
+loadEnvFile();
+
 import { startCommand } from "./start.js";
 import { resumeCommand } from "./resume.js";
 import { doctorCommand } from "./doctor.js";

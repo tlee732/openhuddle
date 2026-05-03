@@ -16,6 +16,21 @@ npx openhuddle@latest start --workspace ./my-feature --artifact ./prd.md
 
 The host runs the command, gets a shareable URL. Joiners open the URL in any browser — no install required.
 
+## Configuration
+
+`@claude` responses require an Anthropic API key. Two ways to provide it:
+
+1. **`.env` file in the project root** (recommended for dev):
+   ```bash
+   cp .env.example .env
+   # edit .env, paste your key (keys at console.anthropic.com/settings/keys)
+   ```
+   `.env` is gitignored. The file is loaded automatically on `openhuddle start`.
+
+2. **Shell export** — `export ANTHROPIC_API_KEY=sk-ant-…`. Real env vars take precedence over `.env`.
+
+Without a key, the host still runs in chat-only mode — humans can talk to each other, but `@claude` is disabled and `openhuddle doctor` will warn.
+
 ## Quick start (current dev workflow)
 
 ```bash
