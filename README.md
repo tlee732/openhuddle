@@ -70,8 +70,9 @@ Active development. Milestone progress:
 
 - [x] **M0** — Project skeleton, hello server
 - [x] **M1a** — Server-side WebSocket gateway, event log, session state
-- [ ] **M1b** — React + Vite client (this milestone)
-- [ ] **M2** — `@claude` integration via the Claude Agent SDK
+- [x] **M1b** — React + Vite web client (chat + join + connection status)
+- [x] **M1c** — Typing indicators + presence sidebar
+- [x] **M2** — `@claude` integration via the Claude Agent SDK
 - [ ] **M3** — Tools (Read/Glob/Grep + artifact Edit/Write) gated by PreToolUse hooks
 - [ ] **M4** — Auto-tunnel via `cloudflared`
 - [ ] **M5** — Compaction (auto + manual)

@@ -1,3 +1,12 @@
+// Catches the values shipped in `.env.example` (e.g., PASTE_YOUR_REAL_KEY_HERE…)
+// and obvious stand-ins. Real keys from console.anthropic.com are well over 40
+// chars, so the length floor catches truncated pastes that bypass the regex.
+const PLACEHOLDER_PATTERN = /replace[-_]?me|paste|your[-_]?key|sk-ant-?$/i;
+
+export function looksLikePlaceholderApiKey(apiKey: string): boolean {
+  return PLACEHOLDER_PATTERN.test(apiKey) || apiKey.length < 40;
+}
+
 export async function doctorCommand(_args: string[]): Promise<number> {
   console.log("openhuddle doctor");
   console.log("");
@@ -12,12 +21,15 @@ export async function doctorCommand(_args: string[]): Promise<number> {
   });
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
+  const isPlaceholder = apiKey ? looksLikePlaceholderApiKey(apiKey) : false;
   checks.push({
     name: "ANTHROPIC_API_KEY",
-    ok: Boolean(apiKey),
-    detail: apiKey
-      ? `set (${apiKey.slice(0, 8)}…${apiKey.slice(-4)})`
-      : "not set — @claude will be disabled. Drop it in `.env` next to package.json, or `export` it in your shell.",
+    ok: Boolean(apiKey) && !isPlaceholder,
+    detail: !apiKey
+      ? "not set — @claude will be disabled. Drop it in `.env` next to package.json, or `export` it in your shell."
+      : isPlaceholder
+      ? `looks like a placeholder (${apiKey.slice(0, 8)}…${apiKey.slice(-4)}, ${apiKey.length} chars) — paste your real key from console.anthropic.com/settings/keys`
+      : `set (${apiKey.slice(0, 8)}…${apiKey.slice(-4)}, ${apiKey.length} chars)`,
   });
 
   // M4 will add: cloudflared
